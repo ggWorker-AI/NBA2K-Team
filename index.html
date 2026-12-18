@@ -68,6 +68,25 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .vid .ph{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mute)}
 .vid a{color:var(--ink);font-weight:700;font-size:14px;text-decoration:none;word-break:break-all}
 .vid small{display:block;color:var(--mute);margin-top:4px;font-size:12px}
+.live{display:inline-block;background:#e00;color:#fff;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:2px}
+.vid img.lv{outline:2px solid #e00;outline-offset:-2px}
+.player{position:relative;aspect-ratio:16/9;background:#0b1630;border-radius:10px;overflow:hidden;margin-bottom:10px}
+.player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.player .idle{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ffffffaa;font-size:14px}
+.nowt{font-weight:700;font-size:15px;line-height:1.4;margin-bottom:4px;word-break:break-word}
+.nowm{font-size:12px;color:var(--mute)}
+.nowm a{color:var(--court);margin-left:6px}
+.vfilter{margin-bottom:4px}
+#vlist{max-height:62vh;overflow-y:auto;margin:0 -6px;padding:0 6px;overscroll-behavior:contain}
+.vid.on{background:#2a56c614;border-radius:8px;margin:0 -6px;padding:10px 6px}
+.vplay{display:flex;gap:10px;flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit}
+.vplay .tt{font-weight:700;font-size:14px;line-height:1.4;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vthumb{position:relative;flex:0 0 auto}
+.vthumb .pi{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;text-shadow:0 1px 4px #000a}
+.vcount{font-size:12px;color:var(--mute);font-weight:500;margin-left:6px}
+.vhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.vhead h2{margin:0}
+.sync{background:#fff;border:1px solid #e00;color:#c00;border-radius:999px;font:700 12px "Noto Sans KR",sans-serif;padding:5px 10px}
 .vid .del{background:none;border:0;color:var(--no);font-size:12px;padding:0;margin-left:8px}
 #toast{position:fixed;z-index:10;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.show{opacity:1}
@@ -217,15 +236,21 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
   </section>
 
   <section id="viewVideo" class="hide">
+    <div class="card" id="nowCard">
+      <div class="player" id="player"><div class="idle">아래 목록에서 영상을 눌러 재생하세요</div></div>
+      <div class="nowt" id="nowTitle"></div>
+      <div class="nowm" id="nowMeta"></div>
+    </div>
+    <div class="card">
+      <div class="vhead"><h2>공유된 영상<span class="vcount" id="vcount"></span></h2><button type="button" class="sync hide" id="ytSync">🔴 라이브 불러오기</button></div>
+      <div class="vfilter" id="vfilter"></div>
+      <div id="vlist"></div>
+    </div>
     <div class="card">
       <h2>영상 공유하기</h2>
       <input id="vurl" type="url" placeholder="유튜브 링크 붙여넣기" style="margin-bottom:8px">
       <input id="vtitle" maxlength="60" placeholder="한 줄 설명 (선택)" style="margin-bottom:12px">
       <button class="primary" id="vadd">공유하기</button>
-    </div>
-    <div class="card">
-      <h2>공유된 영상</h2>
-      <div id="vlist"></div>
     </div>
   </section>
 </main>
@@ -557,40 +582,91 @@ $('save').onclick = async () => {
 
 /* ---------- 영상 ---------- */
 const ytId = u => { const m = u.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return m ? m[1] : ''; };
+let videos = [], vFilter = 'all', playing = null;
 async function loadVideos() {
-  const box = $('vlist'); box.textContent = '';
-  try {
-    const list = await api('/videos?select=*&order=created_at.desc&limit=50');
-    if (!list.length) box.append(el('div', 'empty', '아직 공유된 영상이 없어요. 첫 영상을 올려보세요.'));
-    list.forEach(v => {
-      const row = el('div', 'vid');
-      const id = ytId(v.url);
-      let thumb;
-      if (id) { thumb = el('img'); thumb.src = `https://img.youtube.com/vi/${id}/mqdefault.jpg`; thumb.alt = ''; thumb.loading = 'lazy'; }
-      else thumb = el('div', 'ph', '영상');
-      const info = el('div');
-      const a = el('a', '', v.title || v.url);
-      a.href = /^https?:\/\//.test(v.url) ? v.url : '#'; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      const meta = el('small', '', `${v.member} · ${new Date(v.created_at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })}`);
-      if (v.member === me || isOwner()) {
-        const ed = el('button', 'del', '수정'); ed.type = 'button'; ed.style.color = 'var(--court)';
-        ed.onclick = async () => {
-          const t = prompt('영상 설명 수정 (최대 60자)', v.title || ''); if (t === null) return;
-          try { await call('video_update', { p_id: v.id, p_title: t }); loadVideos(); } catch (e) { fail(e, '수정 실패'); }
-        };
-        const d = el('button', 'del', '삭제'); d.type = 'button';
-        d.onclick = async () => {
-          if (!confirm('이 영상을 삭제할까요?')) return;
-          try { await call('video_delete', { p_id: v.id }); loadVideos(); } catch (e) { fail(e, '삭제 실패'); }
-        };
-        meta.append(ed, d);
-      }
-      info.append(a, meta);
-      row.append(thumb, info);
-      box.append(row);
-    });
-  } catch (e) { box.textContent = '불러오지 못했어요. 잠시 후 다시 시도해주세요.'; }
+  $('ytSync').classList.toggle('hide', !isOwner());
+  try { videos = await api('/videos?select=*&order=created_at.desc&limit=200'); }
+  catch (e) { $('vlist').textContent = '불러오지 못했어요. 잠시 후 다시 시도해주세요.'; return; }
+  renderVideos();
+  if (!playing) { const first = videos.find(v => ytId(v.url)); if (first) play(first, false); }
 }
+const vDate = v => new Date(v.created_at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' });
+const isLive = v => v.source === 'youtube_live';
+// 영상 재생 (위쪽 플레이어에서)
+function play(v, autoplay) {
+  const id = ytId(v.url);
+  if (!id) { window.open(v.url, '_blank', 'noopener'); return; }
+  playing = v.id;
+  const f = el('iframe');
+  f.src = `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0${autoplay ? '&autoplay=1' : ''}`;
+  f.title = v.title || '영상'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
+  $('player').textContent = ''; $('player').append(f);
+  $('nowTitle').textContent = v.title || v.url;
+  if (isLive(v)) $('nowTitle').prepend(el('span', 'live', 'LIVE'));
+  const m = $('nowMeta'); m.textContent = `${isLive(v) ? v.member + ' 유튜브 라이브' : v.member} · ${vDate(v)}`;
+  const yt = el('a', '', '유튜브에서 보기'); yt.href = v.url; yt.target = '_blank'; yt.rel = 'noopener noreferrer'; m.append(yt);
+  document.querySelectorAll('#vlist .vid').forEach(r => r.classList.toggle('on', +r.dataset.id === v.id));
+  if (autoplay) $('nowCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function renderVideos() {
+  const lives = videos.filter(isLive).length;
+  $('vcount').textContent = videos.length ? videos.length + '개' : '';
+  // 전체 / 라이브 / 팀원 영상 고르기
+  const fb = $('vfilter'); fb.textContent = '';
+  if (lives && lives < videos.length) {
+    const chips = el('div', 'chips');
+    [['all', '전체', videos.length], ['live', '🔴 라이브', lives], ['team', '팀원 영상', videos.length - lives]].forEach(([k, label, n]) => {
+      const b = el('button', k === vFilter ? 'on' : '', label); b.type = 'button'; b.append(el('span', 'n', String(n)));
+      b.onclick = () => { vFilter = k; renderVideos(); };
+      chips.append(b);
+    });
+    fb.append(chips);
+  } else vFilter = 'all';
+  const list = videos.filter(v => vFilter === 'all' || (vFilter === 'live') === isLive(v));
+  const box = $('vlist'); box.textContent = '';
+  if (!list.length) box.append(el('div', 'empty', '아직 공유된 영상이 없어요. 첫 영상을 올려보세요.'));
+  list.forEach(v => {
+    const row = el('div', 'vid' + (v.id === playing ? ' on' : '')); row.dataset.id = v.id;
+    const id = ytId(v.url);
+    const btn = el('button', 'vplay'); btn.type = 'button';
+    btn.setAttribute('aria-label', (v.title || '영상') + ' 재생');
+    const th = el('div', 'vthumb');
+    if (id) { const img = el('img'); img.src = `https://img.youtube.com/vi/${id}/mqdefault.jpg`; img.alt = ''; img.loading = 'lazy'; if (isLive(v)) img.classList.add('lv'); th.append(img, el('span', 'pi', '▶')); }
+    else th.append(el('div', 'ph', '링크'));
+    const info = el('div'); info.style.minWidth = '0';
+    const t = el('div', 'tt', v.title || v.url);
+    if (isLive(v)) t.prepend(el('span', 'live', 'LIVE'));
+    info.append(t, el('small', '', `${isLive(v) ? v.member + ' 유튜브 라이브' : v.member} · ${vDate(v)}`));
+    btn.append(th, info);
+    btn.onclick = () => play(v, true);
+    row.append(btn);
+    if (v.member === me || isOwner()) {
+      const tools = el('div'); tools.style.cssText = 'display:flex;flex-direction:column;gap:6px;flex:0 0 auto';
+      const ed = el('button', 'del', '수정'); ed.type = 'button'; ed.style.color = 'var(--court)';
+      ed.onclick = async () => {
+        const nt = prompt('영상 설명 수정 (최대 60자)', v.title || ''); if (nt === null) return;
+        try { await call('video_update', { p_id: v.id, p_title: nt }); loadVideos(); } catch (e) { fail(e, '수정 실패'); }
+      };
+      const d = el('button', 'del', '삭제'); d.type = 'button';
+      d.onclick = async () => {
+        if (!confirm('이 영상을 삭제할까요?')) return;
+        try { await call('video_delete', { p_id: v.id }); if (playing === v.id) playing = null; loadVideos(); } catch (e) { fail(e, '삭제 실패'); }
+      };
+      tools.append(ed, d);
+      row.append(tools);
+    }
+    box.append(row);
+  });
+}
+$('ytSync').onclick = async () => {
+  $('ytSync').disabled = true;
+  try {
+    const r = await call('yt_sync_now');
+    toast(r.error ? '불러오기 실패: ' + r.error : (r.added ? `새 라이브 ${r.added}개를 추가했어요` : '새 라이브가 없어요'), 4000);
+    loadVideos();
+  } catch (e) { fail(e, '불러오기 실패'); }
+  $('ytSync').disabled = false;
+};
 $('vadd').onclick = async () => {
   const url = $('vurl').value.trim(), title = $('vtitle').value.trim();
   if (!/^https?:\/\//.test(url)) return toast('http로 시작하는 링크를 붙여넣으세요');

@@ -1,0 +1,26 @@
+# NBA2K 팀 스케줄
+
+2K27 팀이 쓰는 모바일 웹앱(한국어) 하나: `index.html`. 출석·시간 체크, 영상 공유, 팀 인원 현황, 구단주에게 요청하기.
+
+## 관리 링크 (구단주가 필요할 때 Claude가 알려주기)
+
+- GitHub 저장소: https://github.com/ggWorker-AI/NBA2K-Team
+- Vercel (배포, `main`에 머지되면 자동 배포): https://vercel.com/nba-2-k-team/nba2k-team
+- Supabase SQL Editor: https://supabase.com/dashboard/project/mxearjfzsyoxoskrucqz/sql/27239282-5eba-4e4d-b07b-a55f8a56f561
+  - 프로젝트 ref: `mxearjfzsyoxoskrucqz`
+
+## 구조
+
+- 구단주: `ggWorker` (전체 수정·삭제, 요청받은 내용, 팀원 관리, PIN 초기화)
+- 로그인: 명단 이름 버튼 → 이름 재입력 → 숫자 4자리 PIN (암호화 저장). 기기마다 토큰을 `localStorage['auth2k']`에 보관.
+- 데이터는 Supabase. 사이트(공개 키)는 읽기만 직접 하고, 쓰기는 전부 토큰을 확인하는 RPC 함수로만 해요.
+- SQL 파일은 `supabase/` 에 순서대로:
+  1. `setup.sql` — roster, requests, owner_secret
+  2. `02_pin_login.sql` — PIN 로그인과 권한 함수 (실행됨)
+  3. `03_lockdown.sql` — 직접 쓰기 차단 (실행됨)
+  4. `04_youtube_live.sql` — 구단주 유튜브 라이브(@eles1008) 자동 등록 (아직 실행 안 됨: http·pg_cron 확장 필요)
+
+## 주의
+
+- 구단주 비밀번호(`owner_secret`)와 PIN 같은 비밀 값은 저장소에 적지 않아요.
+- 저장소는 공개(public)예요.
