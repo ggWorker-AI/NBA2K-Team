@@ -51,6 +51,10 @@ h2{font-size:15px;margin:0 0 10px}
 input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;background:#fff;color:var(--ink)}
 .primary{width:100%;background:var(--ball);color:#fff;border:0;border-radius:8px;padding:13px;font:700 16px "Noto Sans KR",sans-serif}
 .primary:disabled{opacity:.5}
+.share{display:flex;gap:8px;margin-top:12px}
+.share button,.share a{flex:1;display:flex;align-items:center;justify-content:center;padding:12px 0;border-radius:8px;font:700 15px "Noto Sans KR",sans-serif;text-decoration:none}
+.kakao{background:#fee500;color:#191919;border:0}
+.openroom{background:#fff;color:var(--ink);border:1px solid var(--line)}
 :focus-visible{outline:3px solid var(--ball);outline-offset:2px}
 .member{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .member:first-of-type{border-top:0}
@@ -115,6 +119,10 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
     <div class="card">
       <h2 id="teamTitle">팀 현황</h2>
       <div id="team"></div>
+      <div class="share">
+        <button type="button" class="kakao" id="shareBtn">카톡으로 현황 공유</button>
+        <a class="openroom" id="roomLink" href="https://open.kakao.com/o/grAY3T1i" target="_blank" rel="noopener noreferrer">오픈채팅방 열기</a>
+      </div>
     </div>
   </section>
 
@@ -149,7 +157,7 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 const SB = 'https://mxearjfzsyoxoskrucqz.supabase.co/rest/v1';
 const KEY = 'sb_publishable_3Is3fY2FoHebEqhz1F6vIQ_qHDDa6Mf';
 const $ = id => document.getElementById(id);
-let me = '', day = '', status = '';
+let me = '', day = '', status = '', shareText = '';
 
 async function api(path, opt = {}) {
   const r = await fetch(SB + path, { ...opt, headers: { apikey: KEY, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
@@ -283,7 +291,32 @@ function render(att, av) {
   } else {
     hero.append(el('div', 'big', '--:--'), el('div', 'sub', '참석 체크하고 시작 시간을 저장하면 계산돼요'));
   }
+
+  // 카톡 공유용 요약 문구
+  const [, mm, dd] = day.split('-').map(Number);
+  const wd = '일월화수목금토'[new Date(day + 'T00:00').getDay()];
+  const no = att.filter(a => a.status === '불참');
+  const lines = [`🏀 ${mm}/${dd}(${wd}) 2K27 팀 현황`, `참석 ${yes.length}명 · 불참 ${no.length}명`];
+  if (withTime.length) lines.push(`⏰ ${fmtT(withTime.map(a => time[a.member].start_time).sort().pop())}부터 다 모일 수 있어요`);
+  if (yes.length) lines.push('참석: ' + yes.map(a => time[a.member] ? `${a.member}(${fmtT(time[a.member].start_time)})` : a.member).join(', '));
+  if (no.length) lines.push('불참: ' + no.map(a => a.member).join(', '));
+  if (!att.length) lines.push('아직 아무도 체크 안 했어요!');
+  lines.push('👉 체크하러 가기: ' + location.href.split('#')[0].split('?')[0]);
+  shareText = lines.join('\n');
 }
+
+$('shareBtn').onclick = async () => {
+  if (!shareText) return toast('현황을 불러오는 중이에요. 잠시 후 다시 눌러주세요');
+  if (navigator.share) {
+    try { await navigator.share({ text: shareText }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(shareText);
+    toast('복사했어요. 오픈채팅방에 붙여넣기 하세요', 3500);
+    window.open($('roomLink').href, '_blank', 'noopener');
+  } catch (e) { prompt('아래 내용을 복사해서 보내주세요', shareText); }
+};
 
 $('save').onclick = async () => {
   if (!status) return toast('참석 / 불참 중에 선택하세요');
