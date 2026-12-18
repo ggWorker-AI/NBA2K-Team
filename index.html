@@ -79,6 +79,9 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .player.full{position:fixed;inset:0;z-index:1000;aspect-ratio:auto;border-radius:0;margin:0;background:#000}
 .player .xfull{display:none;position:absolute;top:10px;left:10px;z-index:4;width:40px;height:40px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:20px;line-height:40px;padding:0}
 .player.full .xfull{display:block}
+.player:not(.full) .tap,.player:not(.full) .seek{display:none}
+.player .cover{position:absolute;inset:0;z-index:3;background:transparent;border:0;padding:0;-webkit-tap-highlight-color:transparent}
+.player.full .cover{display:none}
 .player .seek.l{left:8%}.player .seek.r{right:8%}.player .seek.on{opacity:1}
 .nowt{font-weight:700;font-size:15px;line-height:1.4;margin-bottom:4px;word-break:break-word}
 .nowm{font-size:12px;color:var(--mute)}
@@ -667,7 +670,7 @@ async function loadVideos() {
 }
 const vDate = v => new Date(v.created_at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' });
 const isLive = v => v.source === 'youtube_live';
-// 유튜브처럼 좌우 더블탭 = 5초 뒤로/앞으로, 한 번 탭 = 재생/멈춤
+// 전체화면에서 좌우 더블탭 = 2초 뒤로/앞으로, 한 번 탭 = 재생/멈춤
 let ytApi;
 function loadYtApi() {
   if (!ytApi) ytApi = new Promise(res => {
@@ -690,12 +693,12 @@ function attachSeek(f) {
         let last = 0, streak = 0, single, hideT;
         zone.addEventListener('click', () => {
           const now = Date.now();
-          if (now - last < 350 || streak > 0) {         // 더블탭(이어서 탭하면 계속 5초씩)
+          if (now - last < 350 || streak > 0) {         // 더블탭(이어서 탭하면 계속 2초씩)
             clearTimeout(single);
             streak++;
-            const d = side === 'l' ? -5 : 5;
+            const d = side === 'l' ? -2 : 2;
             yp.seekTo(Math.max(0, (yp.getCurrentTime() || 0) + d), true);
-            bub.textContent = side === 'l' ? `⏪ ${streak * 5}초` : `${streak * 5}초 ⏩`;
+            bub.textContent = side === 'l' ? `⏪ ${streak * 2}초` : `${streak * 2}초 ⏩`;
             bub.classList.add('on'); clearTimeout(hideT);
             hideT = setTimeout(() => { bub.classList.remove('on'); streak = 0; }, 700);
           } else {
@@ -745,6 +748,11 @@ function play(v, autoplay) {
   $('player').textContent = ''; $('player').append(f);
   const x = el('button', 'xfull', '✕'); x.type = 'button'; x.setAttribute('aria-label', '전체화면 닫기'); x.onclick = exitFull;
   $('player').append(x);
+  // 작은 화면에서 누르면 → 전체화면으로 재생 (작은 화면에선 유튜브 버튼 대신 이게 눌림)
+  const cv = el('button', 'cover'); cv.type = 'button'; cv.setAttribute('aria-label', '전체화면으로 보기');
+  cv.onclick = () => { if (curYp && curYp.getIframe && curYp.getIframe() === f) { enterFull(); try { curYp.playVideo(); } catch (e) {} } else play(v, true); };
+  $('player').append(cv);
+  curYp = null;
   attachSeek(f);
   if (autoplay) enterFull();
   $('nowTitle').textContent = v.title || v.url;
