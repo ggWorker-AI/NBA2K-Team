@@ -132,8 +132,6 @@ button.role.off{background:#fff;color:var(--mute);border:1px dashed #b8c2d6}
 .chips button.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .chips button .n{margin-left:5px;font-size:12px;opacity:.75}
 textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;background:#fff;color:var(--ink);resize:vertical;min-height:140px}
-.chk{display:flex;align-items:center;gap:8px;font-size:14px;margin:10px 0 14px;color:var(--ink)}
-.chk input{width:18px;height:18px;margin:0}
 .secret{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin-bottom:12px}
 .req{background:#fff;border-radius:10px;padding:12px;margin-bottom:8px;border:1px solid var(--line)}
 .req .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:12px;color:var(--mute)}
@@ -652,23 +650,22 @@ function renderRequest(box) {
   const keep = $('reqMsg') ? $('reqMsg').value : '';
   box.textContent = '';
   box.append(catChips(reqCat, k => { reqCat = k; rerender(); }));
-  box.append(el('div', 'secret', '🔒 이 메시지는 구단주(' + OWNER + ')만 볼 수 있어요'));
+  box.append(el('div', 'secret', '🔒 구단주(' + OWNER + ')만 볼 수 있어요 · 보내는 사람: ' + me));
   const ta = el('textarea'); ta.id = 'reqMsg'; ta.maxLength = 1000; ta.value = keep;
   ta.placeholder = catName(reqCat) + '을 자유롭게 적어주세요';
-  const lab = el('label', 'chk'); const cb = el('input'); cb.type = 'checkbox'; cb.id = 'reqAnon';
-  lab.append(cb, '이름 숨기고 보내기 (익명)');
   const b = el('button', 'primary', '구단주에게 보내기');
   b.onclick = async () => {
     const message = ta.value.trim();
     if (!message) return toast('내용을 입력하세요');
     b.disabled = true;
     try {
-      await api('/requests', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ category: reqCat, member: cb.checked ? null : me, message }) });
+      await api('/requests', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ category: reqCat, member: me, message }) });
       ta.value = ''; closeModal(); toast('구단주에게 몰래 전달했어요 🤫');
     } catch (e) { toast('보내기 실패: ' + why(e), 6000); }
     b.disabled = false;
   };
-  box.append(ta, lab, b);
+  b.style.marginTop = '12px';
+  box.append(ta, b);
 }
 
 /* ---------- 구단주: 요청받은 내용 ---------- */
