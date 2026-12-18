@@ -19,7 +19,8 @@
   2. `02_pin_login.sql` — PIN 로그인과 권한 함수 (실행됨)
   3. `03_lockdown.sql` — 직접 쓰기 차단 (실행됨)
   4. `04_youtube_live.sql` — 구단주 유튜브 라이브(@eles1008) 자동 등록, 15분마다 (실행됨)
-  5. `05_youtube_backfill.sql` — RSS 15개보다 오래된 라이브 한 번에 채우기
+  5. `05_youtube_backfill.sql` — RSS 15개보다 오래된 라이브 한 번에 채우기 (실행 안 함, 구단주가 15개로 충분하다고 함)
+  6. `06_events.sql` — 이벤트(구단주만 작성), 팀명 제안(1인 2개)·다수결 투표, 결정되면 app_settings.team_name 으로 앱 제목 변경 (실행됨). 첫 이벤트 "팀명 정하기" 투표 2026-12-21 21:00 KST
 
 ## 주의
 

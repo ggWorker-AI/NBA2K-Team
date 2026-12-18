@@ -178,6 +178,37 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .req .from{font-weight:700;color:var(--ink)}
 .req .x{margin-left:auto;background:none;border:0;color:var(--no);font:700 12px "Noto Sans KR",sans-serif;padding:0}
 .req p{margin:0;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.6}
+/* 이벤트 */
+.ev{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.evtop{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ev .kind{font-size:12px;font-weight:700;color:#b4470b;background:#fff4ec;border-radius:999px;padding:3px 9px}
+.phase{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;color:#fff}
+.phase.p{background:var(--court)}.phase.v{background:#d11}.phase.d{background:var(--ok)}
+.ev h4{margin:10px 0 6px;font:400 22px "Black Han Sans",sans-serif}
+.evbody{white-space:pre-wrap;font-size:14px;line-height:1.6}
+.when{font-size:13px;color:var(--mute);margin:10px 0}
+.result{background:var(--ok);color:#fff;border-radius:10px;padding:12px;text-align:center;font-size:15px;margin:10px 0}
+.result b{font:400 22px "Black Han Sans",sans-serif;margin-left:4px}
+.props{margin:10px 0 12px}
+.prop{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-radius:9px;background:var(--bg);margin-bottom:6px;overflow:hidden}
+.prop::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w,0);background:#2a56c626}
+.prop>*{position:relative}
+.prop{flex-wrap:wrap}
+.prop .pn{flex:1 1 auto;min-width:45%;font-weight:700;font-size:15px;word-break:keep-all}
+.prop .pn small{font-weight:500;font-size:12px;color:var(--court)}
+.prop.win{outline:2px solid var(--ok)}
+.prop .pr{display:flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap;margin-left:auto}
+.prop .pr small{color:var(--mute)}
+.px{background:none;border:0;color:var(--no);font-size:14px;padding:0 2px}
+.pick{background:#fff;border:1px solid var(--ok);color:var(--ok);border-radius:7px;font:700 12px "Noto Sans KR",sans-serif;padding:4px 8px}
+.evtools{display:flex;gap:14px;justify-content:flex-end;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.evtools button{background:none;border:0;color:var(--court);font:700 13px "Noto Sans KR",sans-serif;padding:0}
+.ghost.wide{width:100%;padding:12px;margin-top:8px;flex:none}
+.vopts{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.vopt{background:#fff;border:2px solid var(--line);border-radius:10px;padding:14px;font:700 17px "Noto Sans KR",sans-serif;color:var(--ink);text-align:left}
+.vopt.on{border-color:var(--court);background:#2a56c614}
+.vopt.on::after{content:" ✔";color:var(--court)}
+.mi .dot{margin-left:auto;background:#d11;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 7px}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
@@ -185,7 +216,7 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 <body>
 
 <div id="login" class="hide">
-  <h1>NBA2K<br>팀 스케줄</h1>
+  <h1 id="loginTitle">NBA2K<br>팀 스케줄</h1>
   <p>내 이름을 눌러주세요</p>
   <div class="names" id="nameList"></div>
   <p class="lnote">명단에 이름이 없으면 구단주에게 추가해달라고 하세요.</p>
@@ -198,7 +229,7 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 </div>
 
 <header>
-  <h1>2K27 TEAM</h1>
+  <h1 id="appTitle">2K27 TEAM</h1>
   <button class="who" id="who">닉네임</button>
 </header>
 <nav>
@@ -575,7 +606,7 @@ $('save').onclick = async () => {
   const st = $('st').value;
   if (status === '참석' && !st) return toast('시작 시간을 입력하세요');
   $('save').disabled = true;
-  try { await call('att_save', { p_day: day, p_status: status, p_start: st }); toast('저장했어요'); refresh(); }
+  try { await call('att_save', { p_day: day, p_status: status, p_start: st }); toast('저장했어요'); refresh(); checkEventPrompt(); }
   catch (e) { fail(e, '저장 실패'); }
   $('save').disabled = false;
 };
@@ -692,7 +723,10 @@ function menuItem(icon, title, desc, onclick) {
 }
 function openMenu() {
   const pop = $('menuPop'); pop.textContent = '';
+  const evItem = menuItem('🎉', '이벤트', '팀 이벤트·팀명 투표', openEvents);
+  loadEvents().then(list => { const n = list.filter(evNeeds).length; if (n) evItem.append(el('span', 'dot', 'NEW')); }).catch(() => {});
   pop.append(
+    evItem,
     menuItem('👥', '팀 인원 현황', '멤버와 포지션(롤) 보기', openRoster),
     menuItem('✉️', '요청하기', '구단주에게만 몰래 전달', openRequest)
   );
@@ -916,11 +950,249 @@ function renderReceived(box) {
   });
 }
 
+/* ---------- 팀 이름 (팀명 투표로 정해지면 바뀌어요) ---------- */
+function showTeamName(name) {
+  if (!name) return;
+  $('appTitle').textContent = name;
+  $('loginTitle').textContent = '';
+  $('loginTitle').append(name, el('br'), '팀 스케줄');
+  document.title = name + ' 팀 스케줄';
+}
+try { showTeamName(localStorage.getItem('teamName2k')); } catch (e) {}
+async function loadTeamName() {
+  try {
+    const r = await api('/app_settings?key=eq.team_name&select=value');
+    if (r && r[0] && r[0].value) { showTeamName(r[0].value); try { localStorage.setItem('teamName2k', r[0].value); } catch (e) {} }
+  } catch (e) {}
+}
+
+/* ---------- 이벤트 ---------- */
+let events = [];
+const evWhen = iso => new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
+const evNeeds = e => e.kind === 'team_name' && ((e.phase === 'propose' && e.my_count < 2) || (e.phase === 'vote' && !e.my_vote));
+async function loadEvents() { events = await call('events_list') || []; return events; }
+async function openEvents() {
+  openModal('이벤트', box => { box.textContent = ''; box.append(el('div', 'empty', '불러오는 중…')); });
+  try { await loadEvents(); } catch (e) { return fail(e, '불러오기 실패'); }
+  if (modalRender) { modalRender = renderEvents; rerender(); }
+}
+async function reloadEvents() { try { await loadEvents(); } catch (e) { return fail(e); } rerender(); }
+
+function renderEvents(box) {
+  box.textContent = '';
+  if (isOwner()) {
+    const add = el('button', 'primary', '+ 새 이벤트 쓰기'); add.type = 'button'; add.style.marginBottom = '12px';
+    add.onclick = () => openEventForm(null);
+    box.append(add);
+  }
+  if (!events.length) return box.append(el('div', 'empty', '아직 이벤트가 없어요.'));
+  events.forEach(e => box.append(eventCard(e)));
+}
+function eventCard(e) {
+  const c = el('div', 'ev');
+  const top = el('div', 'evtop');
+  top.append(el('span', 'kind', e.kind === 'team_name' ? '🏷️ 팀명 정하기' : '📢 공지'));
+  const ph = { propose: ['제안 받는 중', 'p'], vote: ['투표 중', 'v'], decided: ['결정됨', 'd'] }[e.phase];
+  if (ph) top.append(el('span', 'phase ' + ph[1], ph[0]));
+  c.append(top, el('h4', '', e.title));
+  if (e.body) c.append(el('div', 'evbody', e.body));
+  if (e.kind !== 'team_name') return ownerTools(c, e);
+
+  c.append(el('div', 'when', (e.phase === 'propose' ? '🗳️ 투표 시작 · 제안 마감: ' : '🗳️ 투표 시작: ') + evWhen(e.vote_at)));
+  if (e.phase === 'decided') {
+    const r = el('div', 'result'); r.append('🏆 결정: ', el('b', '', e.result)); c.append(r);
+  }
+  // 안건 목록
+  const props = e.proposals || [];
+  const showVotes = props.some(p => p.votes != null) && e.phase !== 'propose';
+  const max = Math.max(1, ...props.map(p => p.votes || 0));
+  const list = el('div', 'props');
+  if (!props.length) list.append(el('div', 'empty', '아직 제안된 이름이 없어요.'));
+  props.slice().sort((a, b) => showVotes ? (b.votes || 0) - (a.votes || 0) : 0).forEach(p => {
+    const row = el('div', 'prop' + (p.mine ? ' mine' : '') + (e.my_vote === p.id ? ' voted' : '') + (e.result === p.name ? ' win' : ''));
+    if (showVotes) row.style.setProperty('--w', Math.round((p.votes || 0) / max * 100) + '%');
+    const nm = el('span', 'pn', p.name);
+    if (e.my_vote === p.id) nm.append(el('small', '', ' ✔ 내 투표'));
+    if (p.mine && e.my_vote !== p.id) nm.append(el('small', '', ' · 내 제안'));
+    row.append(nm);
+    const right = el('span', 'pr');
+    if (p.by) right.append(el('small', '', p.by));
+    if (showVotes) right.append(el('b', '', (p.votes || 0) + '표'));
+    if ((p.mine && e.phase === 'propose') || isOwner()) {
+      const x = el('button', 'px', '✕'); x.type = 'button'; x.setAttribute('aria-label', p.name + ' 안건 삭제');
+      x.onclick = async () => {
+        if (!confirm(`'${p.name}' 안건을 지울까요?`)) return;
+        try { await call('proposal_delete', { p_id: p.id }); reloadEvents(); } catch (err) { fail(err, '삭제 실패'); }
+      };
+      right.append(x);
+    }
+    if (isOwner() && e.phase === 'vote') {
+      const d = el('button', 'pick', '이걸로 결정'); d.type = 'button';
+      d.onclick = () => decide(e, p);
+      right.append(d);
+    }
+    row.append(right);
+    list.append(row);
+  });
+  c.append(list);
+
+  if (e.phase === 'vote') {
+    c.append(el('div', 'when', `투표 ${e.voted}/${e.members}명` + (e.waiting && e.waiting.length ? ' · 아직: ' + e.waiting.join(', ') : '')));
+  }
+  if (e.phase === 'propose') {
+    const left = 2 - e.my_count;
+    const b = el('button', 'primary', left > 0 ? `팀명 제안하기 (남은 ${left}개)` : '제안 2개 완료 ✔'); b.type = 'button';
+    b.disabled = left <= 0; b.onclick = () => openPropose(e);
+    c.append(b);
+  } else if (e.phase === 'vote' && props.length) {
+    const b = el('button', 'primary', e.my_vote ? '투표 바꾸기' : '투표하기'); b.type = 'button';
+    b.onclick = () => openVote(e);
+    c.append(b);
+    if (isOwner()) {
+      const d = el('button', 'ghost wide', '지금 투표 마감 (1등으로 결정)'); d.type = 'button';
+      d.onclick = () => decide(e, null);
+      c.append(d);
+    }
+  }
+  return ownerTools(c, e);
+}
+function ownerTools(c, e) {
+  if (!isOwner()) return c;
+  const t = el('div', 'evtools');
+  const ed = el('button', '', '수정'); ed.type = 'button'; ed.onclick = () => openEventForm(e);
+  const del = el('button', '', '삭제'); del.type = 'button'; del.style.color = 'var(--no)';
+  del.onclick = async () => {
+    if (!confirm(`'${e.title}' 이벤트를 삭제할까요? 제안과 투표도 함께 지워져요.`)) return;
+    try { await call('event_delete', { p_id: e.id }); reloadEvents(); } catch (err) { fail(err, '삭제 실패'); }
+  };
+  t.append(ed, del);
+  c.append(t);
+  return c;
+}
+async function decide(e, p) {
+  if (!confirm(p ? `'${p.name}'(으)로 결정할까요?` : '지금 투표를 마감하고 1등으로 결정할까요?')) return;
+  try {
+    const nm = await call('event_decide', { p_event: e.id, p_proposal: p ? p.id : null });
+    toast(`🎉 '${nm}'(으)로 결정했어요!`, 4000); loadTeamName(); reloadEvents();
+  } catch (err) { fail(err, '결정 실패'); }
+}
+
+// 구단주: 이벤트 쓰기/수정
+function openEventForm(e) {
+  const pad = n => String(n).padStart(2, '0');
+  const local = iso => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  let kind = e ? e.kind : 'notice';
+  openModal(e ? '이벤트 수정' : '새 이벤트', box => {
+    box.textContent = '';
+    const seg = el('div', 'seg');
+    [['notice', '📢 공지'], ['team_name', '🏷️ 팀명 정하기']].forEach(([k, l]) => {
+      const b = el('button', k === kind ? 'on' : '', l); b.type = 'button'; b.dataset.k = k;
+      b.onclick = () => { kind = k; seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.k === k)); when.classList.toggle('hide', k !== 'team_name'); };
+      seg.append(b);
+    });
+    const title = el('input'); title.maxLength = 60; title.placeholder = '제목'; title.value = e ? e.title : ''; title.style.marginBottom = '8px';
+    const body = el('textarea'); body.maxLength = 2000; body.placeholder = '내용'; body.value = e ? e.body : '';
+    const when = el('div', kind === 'team_name' ? '' : 'hide'); when.style.marginTop = '10px';
+    const dt = el('input'); dt.type = 'datetime-local'; if (e && e.vote_at) dt.value = local(e.vote_at);
+    when.append(el('div', 'note', '투표 시작 시간 (이때 제안이 마감되고 투표가 열려요)'), dt);
+    const save = el('button', 'primary', '저장하기'); save.type = 'button'; save.style.marginTop = '14px';
+    save.onclick = async () => {
+      if (!title.value.trim()) return toast('제목을 입력하세요');
+      if (kind === 'team_name' && !dt.value) return toast('투표 시작 시간을 정해주세요');
+      save.disabled = true;
+      try {
+        await call('event_save', { p_id: e ? e.id : null, p_kind: kind, p_title: title.value.trim(), p_body: body.value.trim(), p_vote_at: kind === 'team_name' ? new Date(dt.value).toISOString() : null });
+        toast('저장했어요'); await loadEvents(); modalRender = renderEvents; $('mtitle').textContent = '이벤트'; rerender();
+      } catch (err) { fail(err, '저장 실패'); }
+      save.disabled = false;
+    };
+    const back = el('button', 'ghost wide', '취소'); back.type = 'button';
+    back.onclick = () => { modalRender = renderEvents; $('mtitle').textContent = '이벤트'; rerender(); };
+    box.append(seg, title, body, when, save, back);
+  });
+}
+
+// 팀명 제안 팝업 (한 사람당 2개)
+function openPropose(e) {
+  const left = 2 - e.my_count;
+  if (left <= 0) return;
+  openModal('팀명 제안하기', box => {
+    box.textContent = '';
+    box.append(el('div', 'safe', `🏷️ ${evWhen(e.vote_at)}에 다수결 투표를 해요. 그 전까지 팀 이름을 ${left}개 더 제안할 수 있어요.`));
+    const others = (e.proposals || []).map(p => p.name);
+    if (others.length) { const o = el('div', 'note', '이미 나온 이름: ' + others.join(', ')); o.style.margin = '0 2px 12px'; box.append(o); }
+    const ins = [];
+    for (let i = 0; i < left; i++) {
+      const inp = el('input'); inp.maxLength = 20; inp.placeholder = `팀 이름 ${e.my_count + i + 1} (최대 20자)`; inp.style.marginBottom = '8px'; inp.autocomplete = 'off';
+      ins.push(inp); box.append(inp);
+    }
+    const row = el('div', 'abtn');
+    const later = el('button', 'ghost', '나중에'); later.type = 'button'; later.onclick = closeModal;
+    const ok = el('button', 'primary', '제안하기'); ok.type = 'button';
+    ok.onclick = async () => {
+      const names = ins.map(i => i.value.trim()).filter(Boolean);
+      if (!names.length) return toast('이름을 입력하세요');
+      ok.disabled = true;
+      let added = 0;
+      for (const n of names) {
+        try { await call('proposal_add', { p_event: e.id, p_name: n }); added++; }
+        catch (err) { fail(err, `'${n}'`); ok.disabled = false; if (added) reloadEvents(); return; }
+      }
+      closeModal(); toast(`팀 이름 ${added}개를 제안했어요 👍`, 3000);
+    };
+    row.append(later, ok);
+    box.append(row);
+  });
+}
+
+// 팀명 투표 팝업
+function openVote(e) {
+  let pick = e.my_vote;
+  openModal('팀명 투표', box => {
+    box.textContent = '';
+    box.append(el('div', 'safe', '🗳️ 마음에 드는 팀 이름 하나를 골라주세요. 모두 투표하면 가장 많이 받은 이름으로 결정돼요.'));
+    const list = el('div', 'vopts');
+    (e.proposals || []).forEach(p => {
+      const b = el('button', 'vopt' + (pick === p.id ? ' on' : ''), p.name); b.type = 'button';
+      b.setAttribute('aria-pressed', pick === p.id);
+      b.onclick = () => { pick = p.id; list.querySelectorAll('.vopt').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); };
+      list.append(b);
+    });
+    box.append(list, el('div', 'note', `지금까지 ${e.voted}/${e.members}명 투표했어요`));
+    const row = el('div', 'abtn');
+    const later = el('button', 'ghost', '나중에'); later.type = 'button'; later.onclick = closeModal;
+    const ok = el('button', 'primary', '투표하기'); ok.type = 'button';
+    ok.onclick = async () => {
+      if (!pick) return toast('이름을 하나 골라주세요');
+      ok.disabled = true;
+      try {
+        const r = await call('vote_cast', { p_event: e.id, p_proposal: pick });
+        closeModal();
+        if (r.done && r.result) { toast(`🎉 모두 투표했어요! 팀 이름은 '${r.result}'!`, 5000); loadTeamName(); }
+        else if (r.done) toast('모두 투표했는데 동점이에요! 구단주가 결정해요', 5000);
+        else toast('투표했어요 🗳️', 2500);
+      } catch (err) { fail(err, '투표 실패'); }
+      ok.disabled = false;
+    };
+    row.append(later, ok);
+    box.append(row);
+  });
+}
+
+// 출석 저장 후: 팀명 제안 / 투표 팝업 띄우기
+async function checkEventPrompt() {
+  try { await loadEvents(); } catch (e) { return; }
+  const e = events.find(evNeeds);
+  if (!e) return;
+  if (e.phase === 'propose') openPropose(e); else openVote(e);
+}
+
 /* ---------- 시작 ---------- */
 day = ymd(new Date());
 showTime();
 buildDays();
 boot();
+loadTeamName();
 setInterval(() => { if (!document.hidden && me && !$('viewToday').classList.contains('hide')) refresh(); }, 30000);
 </script>
 </body>
