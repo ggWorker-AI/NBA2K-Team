@@ -69,12 +69,78 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .vid a{color:var(--ink);font-weight:700;font-size:14px;text-decoration:none;word-break:break-all}
 .vid small{display:block;color:var(--mute);margin-top:4px;font-size:12px}
 .vid .del{background:none;border:0;color:var(--no);font-size:12px;padding:0;margin-left:8px}
-#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast{position:fixed;z-index:10;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.show{opacity:1}
 #login{position:fixed;inset:0;background:var(--ink);color:#fff;display:flex;flex-direction:column;justify-content:center;padding:28px;z-index:9}
 #login h1{font-size:44px;margin-bottom:8px}
 #login p{margin:0 0 20px;opacity:.85}
 #login input{margin-bottom:12px}
+/* 메뉴 */
+.who::after{content:" ▾";opacity:.7}
+#menu{position:fixed;inset:0;z-index:7}
+#menu .pop{position:absolute;right:12px;top:calc(58px + env(safe-area-inset-top,0));width:250px;background:#fff;border-radius:14px;box-shadow:0 14px 36px #16284d47;padding:6px}
+.mi{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;padding:10px;border-radius:10px;font:700 15px "Noto Sans KR",sans-serif;color:var(--ink);text-align:left}
+.mi:hover{background:var(--bg)}
+.mi .ic{flex:0 0 34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--bg);font-size:17px}
+.mi small{display:block;font-weight:400;color:var(--mute);font-size:12px;margin-top:1px}
+.mi .cnt{margin-left:auto;background:var(--ball);color:#fff;font-size:12px;border-radius:999px;padding:2px 8px}
+.msep{height:1px;background:var(--line);margin:6px 8px}
+.ownerzone{background:#fff4ec;border:1px solid #f9d2b8;border-radius:10px;margin:4px 2px 2px;padding:2px}
+.ownerzone .lbl{font-size:11px;font-weight:700;color:#b4470b;padding:7px 10px 0;letter-spacing:.3px}
+.ownerzone .ic{background:#fff}
+.mi.sub{font:500 13px "Noto Sans KR",sans-serif;color:var(--mute);padding:9px 12px}
+/* 팝업 */
+#modal{position:fixed;inset:0;background:#16284d99;display:flex;align-items:center;justify-content:center;padding:16px;z-index:8}
+.mbox{background:var(--bg);width:100%;max-width:480px;max-height:86vh;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px #0005}
+.mhead{background:var(--ink);color:#fff;padding:14px 12px 14px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid var(--ball)}
+.mhead h3{margin:0;font:400 22px "Black Han Sans",sans-serif;letter-spacing:.3px}
+.mhead button{background:none;border:0;color:#fff;font-size:26px;line-height:1;padding:2px 8px}
+.mbody{overflow-y:auto;padding:14px 14px 18px}
+.msec{font-size:13px;font-weight:700;color:var(--mute);margin:16px 2px 8px;display:flex;justify-content:space-between}
+.msec:first-child{margin-top:0}
+/* 롤 색상 */
+.r1{--rc:#2a56c6}.r2{--rc:#1f8a4c}.r3{--rc:#c4500e}.r4{--rc:#7b3fc4}.r5{--rc:#b3392f}
+.rsum{display:flex;gap:8px}
+.rsum div{flex:1;background:#fff;border-radius:10px;padding:10px 6px;text-align:center;border:1px solid var(--line)}
+.rsum b{display:block;font:400 24px "Black Han Sans",sans-serif;line-height:1.1}
+.rsum small{font-size:12px;color:var(--mute)}
+.pos{display:flex;align-items:center;gap:12px;background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:8px;border-left:5px solid var(--rc)}
+.pnum{flex:0 0 40px;text-align:center;font:400 28px "Black Han Sans",sans-serif;color:var(--rc);line-height:1}
+.pnum small{display:block;font:700 11px "Noto Sans KR",sans-serif;color:var(--mute);margin-top:3px}
+.pnames{flex:1;display:flex;flex-wrap:wrap;gap:6px}
+.pnames span{background:var(--bg);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:500}
+.pnames .none{background:none;color:var(--no);padding:3px 0;font-weight:700}
+.pcnt{font-size:12px;color:var(--mute);white-space:nowrap}
+.mem{background:#fff;border-radius:10px;padding:12px;margin-bottom:8px;border:1px solid var(--line)}
+.mem .top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.avatar{flex:0 0 36px;height:36px;border-radius:50%;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font:400 17px "Black Han Sans",sans-serif}
+.mem .nm{font-weight:700;font-size:15px;word-break:break-all}
+.crown{font-size:11px;font-weight:700;color:#b4470b;background:#fff4ec;border-radius:999px;padding:2px 8px;margin-left:6px;white-space:nowrap}
+.mem .x{margin-left:auto;background:none;border:1px solid var(--line);color:var(--no);border-radius:8px;font:700 12px "Noto Sans KR",sans-serif;padding:5px 10px}
+.roles{display:flex;flex-wrap:wrap;gap:6px}
+.role{display:inline-flex;align-items:baseline;gap:4px;background:var(--rc);color:#fff;border:1px solid var(--rc);border-radius:7px;padding:4px 9px;font:700 13px "Noto Sans KR",sans-serif}
+.role i{font-style:normal;font-weight:500;font-size:11px;opacity:.9}
+button.role.off{background:#fff;color:var(--mute);border:1px dashed #b8c2d6}
+.addbox{background:#fff;border:2px dashed var(--line);border-radius:10px;padding:12px}
+.addbox .roles{margin:10px 0 12px}
+.note{font-size:12px;color:var(--mute);margin:8px 2px 0;line-height:1.5}
+.warn{background:#fff7e0;border:1px solid #efd58a;color:#6b5205;border-radius:8px;padding:10px;font-size:13px;margin-bottom:12px;line-height:1.5}
+/* 요청 */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin:0 -14px 8px;padding-left:14px;padding-right:14px;scrollbar-width:none;scroll-snap-type:x proximity}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;scroll-snap-align:start;border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 15px;font:700 14px "Noto Sans KR",sans-serif;color:var(--mute)}
+.chips button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chips button .n{margin-left:5px;font-size:12px;opacity:.75}
+textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;background:#fff;color:var(--ink);resize:vertical;min-height:140px}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;margin:10px 0 14px;color:var(--ink)}
+.chk input{width:18px;height:18px;margin:0}
+.secret{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin-bottom:12px}
+.req{background:#fff;border-radius:10px;padding:12px;margin-bottom:8px;border:1px solid var(--line)}
+.req .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:12px;color:var(--mute)}
+.req .cat{background:var(--rc,var(--ink));color:#fff;font-weight:700;border-radius:6px;padding:2px 8px}
+.req .from{font-weight:700;color:var(--ink)}
+.req .x{margin-left:auto;background:none;border:0;color:var(--no);font:700 12px "Noto Sans KR",sans-serif;padding:0}
+.req p{margin:0;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.6}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
@@ -119,7 +185,7 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
     <div class="card">
       <h2 id="teamTitle">팀 현황</h2>
       <div id="team"></div>
-      <div class="share">
+      <div class="share hide">
         <button type="button" class="kakao" id="shareBtn">카톡으로 현황 공유</button>
         <a class="openroom" id="roomLink" href="https://open.kakao.com/o/grAY3T1i" target="_blank" rel="noopener noreferrer">오픈채팅방 열기</a>
       </div>
@@ -149,6 +215,15 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
       <button class="ghost" id="sheetNo">취소</button>
       <button class="primary" id="sheetOk">확인</button>
     </div>
+  </div>
+</div>
+<div id="menu" class="hide">
+  <div class="pop" id="menuPop"></div>
+</div>
+<div id="modal" class="hide">
+  <div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+    <div class="mhead"><h3 id="mtitle"></h3><button id="mclose" aria-label="닫기">×</button></div>
+    <div class="mbody" id="mbody"></div>
   </div>
 </div>
 <div id="toast" role="status"></div>
@@ -186,7 +261,7 @@ $('nickBtn').onclick = () => {
   try { localStorage.setItem('nick2k', v); } catch (e) {}
   loadMe();
 };
-$('who').onclick = () => { try { localStorage.removeItem('nick2k'); } catch (e) {} $('nick').value = me; loadMe(); };
+function logout() { try { localStorage.removeItem('nick2k'); localStorage.removeItem('ownerPass2k'); } catch (e) {} ownerPass = ''; $('nick').value = me; loadMe(); }
 
 /* ---------- 탭 ---------- */
 function tab(name) {
@@ -372,6 +447,264 @@ $('vadd').onclick = async () => {
   } catch (e) { toast('공유 실패: ' + why(e), 6000); }
   $('vadd').disabled = false;
 };
+
+/* ---------- 메뉴 ---------- */
+const OWNER = 'ggWorker';
+const RN = { 1: 'PG', 2: 'SG', 3: 'SF', 4: 'PF', 5: 'C' };
+const CATS = [['team', '팀에 대한 의견'], ['1', '1번 롤에 대한 의견'], ['2', '2번 롤에 대한 의견'], ['3', '3번 롤에 대한 의견'], ['4', '4번 롤에 대한 의견'], ['5', '5번 롤에 대한 의견']];
+const catName = k => (CATS.find(c => c[0] === k) || [k, k])[1];
+const isOwner = () => me === OWNER;
+const rpc = (fn, body) => api('/rpc/' + fn, { method: 'POST', body: JSON.stringify(body) });
+let ownerPass = '';
+try { ownerPass = localStorage.getItem('ownerPass2k') || ''; } catch (e) {}
+
+function menuItem(icon, title, desc, onclick) {
+  const b = el('button', 'mi'); b.type = 'button';
+  const t = el('div'); t.append(title); if (desc) t.append(el('small', '', desc));
+  b.append(el('span', 'ic', icon), t);
+  b.onclick = () => { closeMenu(); onclick(); };
+  return b;
+}
+function openMenu() {
+  const pop = $('menuPop'); pop.textContent = '';
+  pop.append(
+    menuItem('👥', '팀 인원 현황', '멤버와 포지션(롤) 보기', openRoster),
+    menuItem('✉️', '요청하기', '구단주에게만 몰래 전달', openRequest)
+  );
+  if (isOwner()) {
+    const z = el('div', 'ownerzone');
+    const recv = menuItem('📥', '요청받은 내용', '팀원들이 보낸 메시지', openReceived);
+    z.append(el('div', 'lbl', '구단주 전용'), recv);
+    pop.append(el('div', 'msep'), z);
+    if (ownerPass) rpc('requests_list', { pass: ownerPass }).then(list => { if (list && list.length) recv.append(el('span', 'cnt', String(list.length))); }).catch(() => {});
+  }
+  const out = el('button', 'mi sub', '닉네임 변경 (로그아웃)'); out.type = 'button';
+  out.onclick = () => { closeMenu(); logout(); };
+  pop.append(el('div', 'msep'), out);
+  $('menu').classList.remove('hide');
+  pop.querySelector('button').focus();
+}
+function closeMenu() { $('menu').classList.add('hide'); }
+$('who').onclick = () => { if (!me) return loadMe(); $('menu').classList.contains('hide') ? openMenu() : closeMenu(); };
+$('menu').onclick = e => { if (e.target === $('menu')) closeMenu(); };
+
+/* ---------- 공통 팝업 ---------- */
+let modalRender = null;
+function openModal(title, render) {
+  $('mtitle').textContent = title;
+  modalRender = render;
+  $('modal').classList.remove('hide');
+  render($('mbody'));
+  $('mbody').scrollTop = 0;
+}
+function closeModal() { $('modal').classList.add('hide'); modalRender = null; }
+const rerender = () => { if (modalRender) modalRender($('mbody')); };
+$('mclose').onclick = closeModal;
+$('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeModal(); } });
+
+// 구단주 비밀번호 확인 (처음 한 번만)
+function ownerGate(box, after) {
+  const c = el('div', 'card');
+  c.append(el('h2', '', '🔒 구단주 확인'), el('div', 'note', '처음 한 번만 입력하면 이 기기에서 기억해요.'));
+  const inp = el('input'); inp.type = 'password'; inp.placeholder = '구단주 비밀번호'; inp.style.margin = '12px 0';
+  const b = el('button', 'primary', '확인');
+  b.onclick = async () => {
+    const v = inp.value; if (!v) return toast('비밀번호를 입력하세요');
+    b.disabled = true;
+    try {
+      if (await rpc('owner_check', { pass: v })) { ownerPass = v; try { localStorage.setItem('ownerPass2k', v); } catch (e) {} after(); }
+      else toast('비밀번호가 맞지 않아요');
+    } catch (e) { toast('확인 실패: ' + why(e), 6000); }
+    b.disabled = false;
+  };
+  inp.onkeydown = e => { if (e.key === 'Enter') b.click(); };
+  c.append(inp, b);
+  box.append(c);
+}
+function ownerFail(e) {
+  if (/not allowed/.test(e.message)) { ownerPass = ''; try { localStorage.removeItem('ownerPass2k'); } catch (_) {} toast('구단주 비밀번호를 다시 입력해주세요'); rerender(); }
+  else toast('실패: ' + why(e), 6000);
+}
+
+/* ---------- 1. 팀 인원 현황 ---------- */
+const DEFAULT_ROSTER = [['ggWorker', [1, 3]], ['Grracias', [2, 3, 4]], ['JustGodori', [3, 4, 5]], ['jin_0857', [3, 5]], ['HO-SHIN', [5]]].map(([name, roles]) => ({ name, roles }));
+let roster = DEFAULT_ROSTER, rosterLive = false;
+async function loadRoster() {
+  try { roster = await api('/roster?select=name,roles&order=created_at.asc,name.asc'); rosterLive = true; }
+  catch (e) { roster = DEFAULT_ROSTER; rosterLive = false; }
+  roster.forEach(m => m.roles = (m.roles || []).map(Number).sort());
+  roster.sort((a, b) => (b.name === OWNER) - (a.name === OWNER));
+}
+function roleTag(r, tag) {
+  const t = el(tag || 'span', 'role r' + r);
+  t.append(r + '번 ', el('i', '', RN[r]));
+  return t;
+}
+async function openRoster() {
+  openModal('팀 인원 현황', box => { box.textContent = ''; box.append(el('div', 'empty', '불러오는 중…')); });
+  await loadRoster();
+  if (modalRender) { modalRender = renderRoster; rerender(); }
+}
+async function saveMember(name, roles) {
+  try { await rpc('roster_save', { pass: ownerPass, p_name: name, p_roles: roles }); await loadRoster(); rerender(); return true; }
+  catch (e) { ownerFail(e); return false; }
+}
+function renderRoster(box) {
+  box.textContent = '';
+  const edit = isOwner() && rosterLive && !!ownerPass;
+  const total = roster.reduce((n, m) => n + m.roles.length, 0);
+  const empty = [1, 2, 3, 4, 5].filter(r => !roster.some(m => m.roles.includes(r))).length;
+
+  const sum = el('div', 'rsum');
+  [[roster.length + '명', '팀원'], [total + '개', '보유 캐릭'], [empty + '개', '빈 포지션']].forEach(([v, l]) => { const d = el('div'); d.append(el('b', '', v), el('small', '', l)); sum.append(d); });
+  box.append(sum);
+
+  box.append(el('div', 'msec', '포지션별'));
+  [1, 2, 3, 4, 5].forEach(r => {
+    const who = roster.filter(m => m.roles.includes(r));
+    const row = el('div', 'pos r' + r);
+    const num = el('div', 'pnum', String(r)); num.append(el('small', '', RN[r]));
+    const names = el('div', 'pnames');
+    if (who.length) who.forEach(m => names.append(el('span', '', m.name)));
+    else names.append(el('span', 'none', '비어 있음'));
+    row.append(num, names, el('div', 'pcnt', who.length + '명'));
+    box.append(row);
+  });
+
+  const h = el('div', 'msec'); h.append(el('span', '', '멤버별'));
+  if (edit) h.append(el('span', '', '롤을 눌러 켜고 끌 수 있어요'));
+  box.append(h);
+  roster.forEach(m => {
+    const card = el('div', 'mem');
+    const top = el('div', 'top');
+    const nm = el('div', 'nm', m.name);
+    if (m.name === OWNER) nm.append(el('span', 'crown', '👑 구단주'));
+    top.append(el('div', 'avatar', m.name[0].toUpperCase()), nm);
+    if (edit) {
+      const x = el('button', 'x', '삭제'); x.type = 'button';
+      x.onclick = async () => {
+        if (!confirm(m.name + ' 님을 팀에서 삭제할까요?')) return;
+        try { await rpc('roster_delete', { pass: ownerPass, p_name: m.name }); await loadRoster(); rerender(); toast('삭제했어요'); } catch (e) { ownerFail(e); }
+      };
+      top.append(x);
+    }
+    const roles = el('div', 'roles');
+    if (edit) {
+      [1, 2, 3, 4, 5].forEach(r => {
+        const b = roleTag(r, 'button'); b.type = 'button';
+        const on = m.roles.includes(r);
+        if (!on) b.classList.add('off');
+        b.setAttribute('aria-pressed', on);
+        b.onclick = () => { b.disabled = true; saveMember(m.name, on ? m.roles.filter(x => x !== r) : [...m.roles, r].sort()); };
+        roles.append(b);
+      });
+    } else if (m.roles.length) m.roles.forEach(r => roles.append(roleTag(r)));
+    else roles.append(el('span', 'empty', '롤 없음'));
+    card.append(top, roles);
+    box.append(card);
+  });
+
+  if (!isOwner()) return;
+  box.append(el('div', 'msec', '구단주 전용 · 팀원 관리'));
+  if (!rosterLive) { box.append(el('div', 'warn', '팀원 목록을 서버에서 불러오지 못했어요. Supabase에 roster 테이블을 만들어야 추가·삭제가 저장돼요. (지금 보이는 건 기본 목록이에요)')); return; }
+  if (!ownerPass) return ownerGate(box, rerender);
+
+  const add = el('div', 'addbox');
+  const name = el('input'); name.maxLength = 20; name.placeholder = '새 팀원 닉네임'; name.autocomplete = 'off';
+  const pick = new Set();
+  const roles = el('div', 'roles');
+  [1, 2, 3, 4, 5].forEach(r => {
+    const b = roleTag(r, 'button'); b.type = 'button'; b.classList.add('off'); b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => { pick.has(r) ? pick.delete(r) : pick.add(r); b.classList.toggle('off', !pick.has(r)); b.setAttribute('aria-pressed', pick.has(r)); };
+    roles.append(b);
+  });
+  const btn = el('button', 'primary', '팀원 추가');
+  btn.onclick = async () => {
+    const v = name.value.trim();
+    if (!v) return toast('닉네임을 입력하세요');
+    if (roster.some(m => m.name.toLowerCase() === v.toLowerCase())) return toast('이미 있는 닉네임이에요');
+    if (!pick.size) return toast('롤을 하나 이상 골라주세요');
+    btn.disabled = true;
+    if (await saveMember(v, [...pick].sort())) toast(v + ' 님을 추가했어요');
+    btn.disabled = false;
+  };
+  add.append(name, roles, btn);
+  box.append(add);
+}
+
+/* ---------- 2. 요청하기 ---------- */
+let reqCat = 'team';
+function catChips(active, onpick, counts) {
+  const wrap = el('div', 'chips');
+  const list = counts ? [['all', '전체'], ...CATS] : CATS;
+  list.forEach(([k, label]) => {
+    const b = el('button', k === active ? 'on' : '', label); b.type = 'button';
+    if (counts) b.append(el('span', 'n', String(counts[k] || 0)));
+    b.onclick = () => onpick(k);
+    wrap.append(b);
+  });
+  requestAnimationFrame(() => { const on = wrap.querySelector('.on'); if (on) wrap.scrollLeft = on.offsetLeft - 14; });
+  return wrap;
+}
+function openRequest() { openModal('요청하기', renderRequest); }
+function renderRequest(box) {
+  const keep = $('reqMsg') ? $('reqMsg').value : '';
+  box.textContent = '';
+  box.append(catChips(reqCat, k => { reqCat = k; rerender(); }));
+  box.append(el('div', 'secret', '🔒 이 메시지는 구단주(' + OWNER + ')만 볼 수 있어요'));
+  const ta = el('textarea'); ta.id = 'reqMsg'; ta.maxLength = 1000; ta.value = keep;
+  ta.placeholder = catName(reqCat) + '을 자유롭게 적어주세요';
+  const lab = el('label', 'chk'); const cb = el('input'); cb.type = 'checkbox'; cb.id = 'reqAnon';
+  lab.append(cb, '이름 숨기고 보내기 (익명)');
+  const b = el('button', 'primary', '구단주에게 보내기');
+  b.onclick = async () => {
+    const message = ta.value.trim();
+    if (!message) return toast('내용을 입력하세요');
+    b.disabled = true;
+    try {
+      await api('/requests', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ category: reqCat, member: cb.checked ? null : me, message }) });
+      ta.value = ''; closeModal(); toast('구단주에게 몰래 전달했어요 🤫');
+    } catch (e) { toast('보내기 실패: ' + why(e), 6000); }
+    b.disabled = false;
+  };
+  box.append(ta, lab, b);
+}
+
+/* ---------- 구단주: 요청받은 내용 ---------- */
+let recvFilter = 'all', recvList = [];
+async function openReceived() {
+  openModal('요청받은 내용', renderReceived);
+  await loadReceived();
+}
+async function loadReceived() {
+  if (!ownerPass) return;
+  try { recvList = await rpc('requests_list', { pass: ownerPass }) || []; rerender(); }
+  catch (e) { ownerFail(e); }
+}
+function renderReceived(box) {
+  box.textContent = '';
+  if (!ownerPass) return ownerGate(box, () => { rerender(); loadReceived(); });
+  const counts = { all: recvList.length };
+  recvList.forEach(r => counts[r.category] = (counts[r.category] || 0) + 1);
+  box.append(catChips(recvFilter, k => { recvFilter = k; rerender(); }, counts));
+  const list = recvList.filter(r => recvFilter === 'all' || r.category === recvFilter);
+  if (!list.length) return box.append(el('div', 'empty', recvList.length ? '이 항목으로 온 요청은 없어요.' : '아직 받은 요청이 없어요.'));
+  list.forEach(r => {
+    const c = el('div', 'req' + (/^[1-5]$/.test(r.category) ? ' r' + r.category : ''));
+    const top = el('div', 'top');
+    top.append(el('span', 'cat', catName(r.category).replace(' 의견', '').replace('에 대한', '')), el('span', 'from', r.member || '익명'),
+      el('span', '', new Date(r.created_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })));
+    const x = el('button', 'x', '삭제'); x.type = 'button';
+    x.onclick = async () => {
+      if (!confirm('이 요청을 삭제할까요?')) return;
+      try { await rpc('requests_delete', { pass: ownerPass, p_id: r.id }); recvList = recvList.filter(v => v.id !== r.id); rerender(); } catch (e) { ownerFail(e); }
+    };
+    top.append(x);
+    c.append(top, el('p', '', r.message));
+    box.append(c);
+  });
+}
 
 /* ---------- 시작 ---------- */
 day = ymd(new Date());
