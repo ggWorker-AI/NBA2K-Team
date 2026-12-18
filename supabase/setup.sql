@@ -24,13 +24,17 @@ on conflict (name) do nothing;
 create table if not exists public.requests (
   id bigint generated always as identity primary key,
   category text not null check (category in ('team','1','2','3','4','5')),
-  member text check (char_length(member) <= 20),
+  member text not null check (char_length(member) between 1 and 20),
   message text not null check (char_length(message) between 1 and 1000),
   created_at timestamptz not null default now()
 );
 alter table public.requests enable row level security;
 drop policy if exists requests_insert on public.requests;
 create policy requests_insert on public.requests for insert to anon, authenticated with check (true);
+-- 이름 없는(익명) 요청은 받지 않아요. 예전에 만든 테이블에도 적용돼요.
+alter table public.requests drop constraint if exists requests_member_required;
+alter table public.requests add constraint requests_member_required
+  check (member is not null and char_length(trim(member)) > 0) not valid;
 -- select 정책이 없으므로 일반 접속으로는 아무도 요청 내용을 읽을 수 없어요.
 
 -- 3) 구단주 비밀번호 (밖에서 읽을 수 없는 비공개 테이블)
@@ -71,6 +75,13 @@ begin
   if not owner_check(pass) then raise exception 'not allowed'; end if;
   delete from requests where id = p_id;
 end $$;
+
+-- 4) 사이트(공개 키)에서 쓸 권한만 허용
+grant select on public.roster to anon, authenticated;
+grant insert on public.requests to anon, authenticated;
+grant execute on function public.owner_check(text), public.roster_save(text,text,smallint[]),
+  public.roster_delete(text,text), public.requests_list(text), public.requests_delete(text,bigint)
+  to anon, authenticated;
 
 -- 구단주 비밀번호 설정 (나중에 바꿀 때도 이 줄만 다시 실행)
 insert into public.owner_secret (id, pass) values (1, '여기에_비밀번호')
