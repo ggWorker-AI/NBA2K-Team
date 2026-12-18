@@ -391,6 +391,7 @@ function setMe(name, tok, isOwn) {
   $('myTitle').textContent = me + '님의 일정';
   $('login').classList.add('hide'); $('auth').classList.add('hide');
   refresh();
+  if (wantVid) tab('video');   // 카톡에서 넘어온 영상 바로 보여주기
 }
 async function showLogin() {
   closeMenu(); closeModal();
@@ -661,11 +662,23 @@ $('save').onclick = async () => {
 /* ---------- 영상 ---------- */
 const ytId = u => { const m = u.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return m ? m[1] : ''; };
 let videos = [], vFilter = 'all', playing = null;
+// 카톡 안 브라우저는 전체화면이 막혀 있어서 → 크롬/사파리로 열기 (#v=영상번호 로 그 영상 바로)
+const inKakao = /KAKAOTALK/i.test(navigator.userAgent);
+let wantVid = +((location.hash.match(/^#v=(\d+)$/) || [])[1] || 0);
+function openOutside(id) {
+  const url = location.origin + location.pathname + (id ? '#v=' + id : '');
+  location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+}
 async function loadVideos() {
   $('ytSync').classList.toggle('hide', !isOwner());
   try { videos = await api('/videos?select=*&order=created_at.desc&limit=200'); }
   catch (e) { $('vlist').textContent = '불러오지 못했어요. 잠시 후 다시 시도해주세요.'; return; }
   renderVideos();
+  if (wantVid) {
+    const w = videos.find(v => v.id === wantVid); wantVid = 0;
+    history.replaceState(null, '', location.pathname + location.search);
+    if (w) { play(w, false); toast('영상을 눌러 전체화면으로 보세요'); return; }
+  }
   if (!playing) { const first = videos.find(v => ytId(v.url)); if (first) play(first, false); }
 }
 const vDate = v => new Date(v.created_at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' });
@@ -716,6 +729,7 @@ function attachSeek(f) {
 // 영상 누르면 바로 전체화면 (안드로이드: 진짜 전체화면 + 가로, 아이폰: 화면 꽉 채우기)
 let curYp = null;
 function enterFull() {
+  if (inKakao) { openOutside(playing); return; }
   const box = $('player');
   box.classList.add('full'); document.body.style.overflow = 'hidden';
   const req = box.requestFullscreen || box.webkitRequestFullscreen;
