@@ -13,6 +13,18 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font-family:"Noto Sans KR",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:env(safe-area-inset-bottom,0)}
+#appTitle{cursor:pointer;-webkit-tap-highlight-color:transparent}
+#appTitle::after{content:" ⓘ";font-size:.5em;vertical-align:middle;opacity:.6}
+#creed{position:fixed;inset:0;z-index:900;background:#0b16309c;display:flex;align-items:center;justify-content:center;padding:16px}
+#creed .cbox{background:#fff;border-radius:18px;width:100%;max-width:440px;height:50vh;overflow-y:auto;box-sizing:border-box;display:flex;flex-direction:column;padding:20px 20px 16px;box-shadow:0 12px 40px #0006;animation:cpop .2s ease-out}
+@keyframes cpop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+#creed h3{margin:0 0 10px;font-size:18px;color:var(--ink)}
+#creed .core{background:var(--bg);border-radius:12px;padding:10px 12px;font-weight:700;color:var(--ink);text-align:center;line-height:1.7;margin-bottom:12px}
+#creed .core b{color:var(--ball)}
+#creed dl{margin:0}
+#creed dt{font-weight:700;color:var(--ink);margin-top:10px;font-size:15px}
+#creed dd{margin:3px 0 0;color:#38445c;font-size:14px;line-height:1.6}
+#creed .sign{margin-top:auto;padding-top:14px;text-align:right;color:var(--mute);font-size:13px}
 header{background:var(--ink);color:#fff;padding:calc(14px + env(safe-area-inset-top,0)) 16px 12px;display:flex;justify-content:space-between;align-items:center}
 h1{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:26px;margin:0;letter-spacing:.5px}
 .who{font-size:13px;background:none;border:1px solid #ffffff55;color:#fff;border-radius:999px;padding:6px 12px}
@@ -263,6 +275,24 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
   </div>
 </div>
 
+<div id="creed" class="hide" role="dialog" aria-label="팀 기조">
+  <div class="cbox">
+    <h3>🏀 우리 팀은요</h3>
+    <div class="core">따뜻한 <b>존중</b> · 뜨거운 <b>열정</b> · 차가운 <b>머리</b></div>
+    <dl>
+      <dt>🎯 목표</dt>
+      <dd>리그 진행! 지는 건 두려워하지 않기 😆</dd>
+      <dt>⏰ 팀게임</dt>
+      <dd>밤 9시 기본 · 모이는 시간 보고 매일 조정해요</dd>
+      <dt>📝 복기 30분 (하루 한 번)</dt>
+      <dd>렉센 끝나고 짧게 이야기해요<br>
+        · 게임 중엔 서로의 플레이 존중<br>
+        · 복기 땐 다정한 말투로, 솔직하게<br>
+        · 맞다·틀리다보다 "일단 해보자"</dd>
+    </dl>
+    <div class="sign">함께 즐겁게, 조금씩 스텝업해요 💙 — 지지</div>
+  </div>
+</div>
 <header>
   <h1 id="appTitle">2K27 TEAM</h1>
   <button class="who" id="who">닉네임</button>
@@ -1317,5 +1347,10 @@ loadTeamName();
 setInterval(() => { if (!document.hidden && me && !$('viewToday').classList.contains('hide')) refresh(); }, 30000);
 </script>
 <script src="tactics.js"></script>
+<script>
+// 타이틀 누르면 팀 기조 (바깥 누르면 닫힘)
+document.getElementById('appTitle').addEventListener('click', () => document.getElementById('creed').classList.remove('hide'));
+document.getElementById('creed').addEventListener('click', e => { if (e.target.id === 'creed') e.currentTarget.classList.add('hide'); });
+</script>
 </body>
 </html>
