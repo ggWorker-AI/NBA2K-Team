@@ -18,7 +18,8 @@
   1. `setup.sql` — roster, requests, owner_secret
   2. `02_pin_login.sql` — PIN 로그인과 권한 함수 (실행됨)
   3. `03_lockdown.sql` — 직접 쓰기 차단 (실행됨)
-  4. `04_youtube_live.sql` — 구단주 유튜브 라이브(@eles1008) 자동 등록 (아직 실행 안 됨: http·pg_cron 확장 필요)
+  4. `04_youtube_live.sql` — 구단주 유튜브 라이브(@eles1008) 자동 등록, 15분마다 (실행됨)
+  5. `05_youtube_backfill.sql` — RSS 15개보다 오래된 라이브 한 번에 채우기
 
 ## 주의
 

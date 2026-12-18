@@ -55,7 +55,7 @@ begin
   for e in
     select * from xmltable(
       xmlnamespaces('http://www.w3.org/2005/Atom' as a, 'http://www.youtube.com/xml/schemas/2015' as yt),
-      '/a:feed/a:entry' passing body::xml
+      '/a:feed/a:entry' passing xmlparse(document body)
       columns vid text path 'yt:videoId', title text path 'a:title', pub timestamptz path 'a:published')
   loop
     continue when e.vid is null or exists (select 1 from yt_seen where yt_id = e.vid);
