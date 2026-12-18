@@ -27,8 +27,18 @@ main{max-width:560px;margin:0 auto;padding:14px 14px 40px}
 .days button.on b{color:#fff}
 .hero{background:var(--court);color:#fff;border-radius:14px;padding:16px;margin-bottom:14px;border:2px solid #fff;outline:2px solid var(--court)}
 .hero small{display:block;font-size:13px;opacity:.85}
-.hero .big{font-family:"Black Han Sans",sans-serif;font-size:36px;line-height:1.2;margin-top:4px}
+.hero .big{font-family:"Black Han Sans",sans-serif;font-size:32px;line-height:1.2;margin-top:4px}
 .hero .sub{font-size:13px;margin-top:4px;opacity:.9}
+.timebtn{width:100%;padding:14px;border-radius:8px;border:1px solid var(--court);background:#fff;color:var(--ink);font:400 28px "Black Han Sans",sans-serif}
+.ghost{flex:0 0 90px;border:1px solid var(--line);background:#fff;color:var(--mute);border-radius:8px;font:700 16px "Noto Sans KR",sans-serif}
+#sheet{position:fixed;inset:0;background:#16284d99;display:flex;align-items:flex-end;justify-content:center;z-index:8}
+.sheetbox{background:#fff;width:100%;max-width:560px;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0))}
+.wheelwrap{position:relative;height:200px;margin-bottom:14px}
+.band{position:absolute;left:0;right:0;top:80px;height:40px;border-top:2px solid var(--court);border-bottom:2px solid var(--court);background:#2a56c614;pointer-events:none}
+#wheel{height:200px;overflow-y:auto;scroll-snap-type:y mandatory;padding:80px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#wheel::-webkit-scrollbar{display:none}
+#wheel div{height:40px;line-height:40px;text-align:center;font-size:20px;scroll-snap-align:center;color:var(--mute)}
+#wheel div.on{color:var(--ink);font-weight:700}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
 h2{font-size:15px;margin:0 0 10px}
 .seg{display:flex;gap:8px;margin-bottom:12px}
@@ -92,13 +102,12 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
       <h2 id="myTitle">내 일정</h2>
       <div class="seg" id="seg">
         <button data-s="참석">참석</button>
-        <button data-s="미정">미정</button>
         <button data-s="불참">불참</button>
       </div>
-      <div class="row" id="timeRow">
-        <input type="time" id="st" value="21:00" aria-label="시작 시간">
-        <span>~</span>
-        <input type="time" id="en" value="23:00" aria-label="끝 시간">
+      <div id="timeRow" style="margin-bottom:12px">
+        <div style="color:var(--mute);font-size:14px;margin-bottom:8px">게임 시작 가능 시간</div>
+        <input type="hidden" id="st" value="21:00">
+        <button type="button" class="timebtn" id="stv" aria-haspopup="dialog">오후 9:00 ▾</button>
       </div>
       <button class="primary" id="save">저장하기</button>
     </div>
@@ -122,6 +131,18 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
     </div>
   </section>
 </main>
+<div id="sheet" class="hide">
+  <div class="sheetbox" role="dialog" aria-label="시작 시간 선택">
+    <div class="wheelwrap">
+      <div class="band"></div>
+      <div id="wheel"></div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="ghost" id="sheetNo">취소</button>
+      <button class="primary" id="sheetOk">확인</button>
+    </div>
+  </div>
+</div>
 <div id="toast" role="status"></div>
 
 <script>
@@ -138,8 +159,9 @@ async function api(path, opt = {}) {
 }
 const upsert = (table, conflict, body) => api(`/${table}?on_conflict=${conflict}`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(body) });
 const q = encodeURIComponent;
+const why = e => { try { return String(JSON.parse(e.message).message).slice(0, 80); } catch (_) { return String(e.message).slice(0, 80); } };
 
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.id); toast.id = setTimeout(() => t.classList.remove('show'), 2200); }
+function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.id); toast.id = setTimeout(() => t.classList.remove('show'), ms || 2200); }
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -187,9 +209,36 @@ function buildDays() {
 function setStatus(s) {
   status = s;
   document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.s === s));
-  $('timeRow').classList.toggle('hide', s === '불참');
+  $('timeRow').classList.toggle('hide', s !== '참석');
 }
 $('seg').onclick = e => { const s = e.target.dataset && e.target.dataset.s; if (s) setStatus(s); };
+
+const fmtT = t => { const [h, m] = t.split(':').map(Number); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + ':' + String(m).padStart(2, '0'); };
+function showTime() { $('stv').textContent = fmtT($('st').value) + ' ▾'; }
+
+// 시간 선택 팝업 (30분 단위, 위아래로 스크롤)
+const wheel = $('wheel');
+let sel = 0;
+for (let i = 0; i < 48; i++) {
+  const v = String(Math.floor(i / 2)).padStart(2, '0') + ':' + (i % 2 ? '30' : '00');
+  const d = el('div', '', fmtT(v)); d.dataset.v = v;
+  d.onclick = () => wheel.scrollTo({ top: i * 40, behavior: 'smooth' });
+  wheel.append(d);
+}
+function mark() {
+  sel = Math.max(0, Math.min(47, Math.round(wheel.scrollTop / 40)));
+  [...wheel.children].forEach((c, i) => c.classList.toggle('on', i === sel));
+}
+wheel.onscroll = () => requestAnimationFrame(mark);
+$('stv').onclick = () => {
+  const [h, m] = $('st').value.split(':').map(Number);
+  $('sheet').classList.remove('hide');
+  wheel.scrollTop = (h * 2 + (m >= 30 ? 1 : 0)) * 40;
+  mark();
+};
+$('sheetOk').onclick = () => { $('st').value = wheel.children[sel].dataset.v; showTime(); $('sheet').classList.add('hide'); };
+$('sheetNo').onclick = () => $('sheet').classList.add('hide');
+$('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').classList.add('hide'); };
 
 async function refresh() {
   if (!me) return;
@@ -206,12 +255,12 @@ function render(att, av) {
   const time = {}; av.forEach(a => time[a.member] = a);
   const mine = att.find(a => a.member === me);
   setStatus(mine ? mine.status : '');
-  if (time[me]) { $('st').value = time[me].start_time; $('en').value = time[me].end_time; }
+  $('st').value = time[me] ? time[me].start_time : '21:00'; showTime();
 
   const order = { '참석': 0, '미정': 1, '불참': 2 };
   att.sort((a, b) => order[a.status] - order[b.status] || a.member.localeCompare(b.member));
   const yes = att.filter(a => a.status === '참석');
-  $('teamTitle').textContent = `팀 현황 (참석 ${yes.length}명 · 미정 ${att.filter(a => a.status === '미정').length}명 · 불참 ${att.filter(a => a.status === '불참').length}명)`;
+  $('teamTitle').textContent = `팀 현황 (참석 ${yes.length}명 · 불참 ${att.filter(a => a.status === '불참').length}명)`;
 
   const team = $('team'); team.textContent = '';
   if (!att.length) team.append(el('div', 'empty', '아직 아무도 응답하지 않았어요. 첫 번째로 체크해보세요.'));
@@ -219,43 +268,35 @@ function render(att, av) {
     const row = el('div', 'member');
     const left = el('div'); left.append(el('b', '', a.member));
     const t = time[a.member];
-    if (t && a.status !== '불참') left.append(el('span', 't', `${t.start_time} ~ ${t.end_time}`));
+    if (t && a.status !== '불참') left.append(el('span', 't', `${fmtT(t.start_time)}부터`));
     row.append(left, el('span', 'tag ' + a.status, a.status));
     team.append(row);
   });
 
-  // 참석자 모두 겹치는 시간
+  // 참석자 모두 모일 수 있는 시간 = 참석자 중 가장 늦은 시작 시간
   const withTime = yes.filter(a => time[a.member]);
   const hero = $('hero'); hero.textContent = '';
-  hero.append(el('small', '', '참석자가 모두 가능한 시간'));
-  if (withTime.length >= 2) {
+  hero.append(el('small', '', '참석자가 모두 모일 수 있는 시간'));
+  if (withTime.length >= 1) {
     const s = withTime.map(a => time[a.member].start_time).sort().pop();
-    const e = withTime.map(a => time[a.member].end_time).sort()[0];
-    if (s < e) {
-      hero.append(el('div', 'big', `${s} ~ ${e}`), el('div', 'sub', `참석 ${withTime.length}명 기준`));
-    } else {
-      hero.append(el('div', 'big', '겹치는 시간 없음'), el('div', 'sub', '가능 시간을 조금씩 조정해보세요'));
-    }
+    hero.append(el('div', 'big', `${fmtT(s)} 부터`), el('div', 'sub', `참석 ${withTime.length}명 중 가장 늦은 시작 시간 기준`));
   } else {
-    hero.append(el('div', 'big', '--:--'), el('div', 'sub', '참석 체크하고 시간을 입력한 사람이 2명 이상이면 계산돼요'));
+    hero.append(el('div', 'big', '--:--'), el('div', 'sub', '참석 체크하고 시작 시간을 저장하면 계산돼요'));
   }
 }
 
 $('save').onclick = async () => {
-  if (!status) return toast('참석 / 미정 / 불참 중에 선택하세요');
-  const st = $('st').value, en = $('en').value;
-  if (status !== '불참') {
-    if (!st || !en) return toast('시간을 입력하세요');
-    if (st >= en) return toast('끝 시간이 시작 시간보다 늦어야 해요');
-  }
+  if (!status) return toast('참석 / 불참 중에 선택하세요');
+  const st = $('st').value;
+  if (status === '참석' && !st) return toast('시작 시간을 입력하세요');
   $('save').disabled = true;
   try {
     await upsert('attendance', 'member,day', { member: me, day, status });
     if (status === '불참') await api(`/availability?member=eq.${q(me)}&day=eq.${day}`, { method: 'DELETE' });
-    else await upsert('availability', 'member,day', { member: me, day, start_time: st, end_time: en });
+    else await upsert('availability', 'member,day', { member: me, day, start_time: st, end_time: '' });
     toast('저장했어요');
     refresh();
-  } catch (e) { toast('저장에 실패했어요. 다시 시도해주세요'); }
+  } catch (e) { toast('저장 실패: ' + why(e), 6000); }
   $('save').disabled = false;
 };
 
@@ -295,12 +336,13 @@ $('vadd').onclick = async () => {
     await api('/videos', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ member: me, url, title: title || null }) });
     $('vurl').value = ''; $('vtitle').value = '';
     toast('공유했어요'); loadVideos();
-  } catch (e) { toast('공유에 실패했어요'); }
+  } catch (e) { toast('공유 실패: ' + why(e), 6000); }
   $('vadd').disabled = false;
 };
 
 /* ---------- 시작 ---------- */
 day = ymd(new Date());
+showTime();
 buildDays();
 loadMe();
 setInterval(() => { if (!document.hidden && me && !$('viewToday').classList.contains('hide')) refresh(); }, 30000);
