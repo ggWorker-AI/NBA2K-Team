@@ -68,6 +68,11 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .vid .ph{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mute)}
 .vid a{color:var(--ink);font-weight:700;font-size:14px;text-decoration:none;word-break:break-all}
 .vid small{display:block;color:var(--mute);margin-top:4px;font-size:12px}
+.live{display:inline-block;background:#e00;color:#fff;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:2px}
+.vid img.lv{outline:2px solid #e00;outline-offset:-2px}
+.vhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.vhead h2{margin:0}
+.sync{background:#fff;border:1px solid #e00;color:#c00;border-radius:999px;font:700 12px "Noto Sans KR",sans-serif;padding:5px 10px}
 .vid .del{background:none;border:0;color:var(--no);font-size:12px;padding:0;margin-left:8px}
 #toast{position:fixed;z-index:10;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.show{opacity:1}
@@ -224,7 +229,7 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
       <button class="primary" id="vadd">공유하기</button>
     </div>
     <div class="card">
-      <h2>공유된 영상</h2>
+      <div class="vhead"><h2>공유된 영상</h2><button type="button" class="sync hide" id="ytSync">🔴 라이브 불러오기</button></div>
       <div id="vlist"></div>
     </div>
   </section>
@@ -558,6 +563,7 @@ $('save').onclick = async () => {
 /* ---------- 영상 ---------- */
 const ytId = u => { const m = u.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return m ? m[1] : ''; };
 async function loadVideos() {
+  $('ytSync').classList.toggle('hide', !isOwner());
   const box = $('vlist'); box.textContent = '';
   try {
     const list = await api('/videos?select=*&order=created_at.desc&limit=50');
@@ -569,9 +575,12 @@ async function loadVideos() {
       if (id) { thumb = el('img'); thumb.src = `https://img.youtube.com/vi/${id}/mqdefault.jpg`; thumb.alt = ''; thumb.loading = 'lazy'; }
       else thumb = el('div', 'ph', '영상');
       const info = el('div');
+      const live = v.source === 'youtube_live';
+      if (live && thumb.tagName === 'IMG') thumb.classList.add('lv');
       const a = el('a', '', v.title || v.url);
+      if (live) a.prepend(el('span', 'live', 'LIVE'));
       a.href = /^https?:\/\//.test(v.url) ? v.url : '#'; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      const meta = el('small', '', `${v.member} · ${new Date(v.created_at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })}`);
+      const meta = el('small', '', `${live ? v.member + ' 유튜브 라이브' : v.member} · ${new Date(v.created_at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })}`);
       if (v.member === me || isOwner()) {
         const ed = el('button', 'del', '수정'); ed.type = 'button'; ed.style.color = 'var(--court)';
         ed.onclick = async () => {
@@ -591,6 +600,16 @@ async function loadVideos() {
     });
   } catch (e) { box.textContent = '불러오지 못했어요. 잠시 후 다시 시도해주세요.'; }
 }
+// 구단주: 유튜브 라이브 지금 불러오기 (평소에는 15분마다 자동)
+$('ytSync').onclick = async () => {
+  $('ytSync').disabled = true;
+  try {
+    const r = await call('yt_sync_now');
+    toast(r.error ? '불러오기 실패: ' + r.error : (r.added ? `새 라이브 ${r.added}개를 추가했어요` : '새 라이브가 없어요'), 4000);
+    loadVideos();
+  } catch (e) { fail(e, '불러오기 실패'); }
+  $('ytSync').disabled = false;
+};
 $('vadd').onclick = async () => {
   const url = $('vurl').value.trim(), title = $('vtitle').value.trim();
   if (!/^https?:\/\//.test(url)) return toast('http로 시작하는 링크를 붙여넣으세요');
