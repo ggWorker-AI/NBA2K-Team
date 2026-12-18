@@ -71,10 +71,30 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .vid .del{background:none;border:0;color:var(--no);font-size:12px;padding:0;margin-left:8px}
 #toast{position:fixed;z-index:10;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.show{opacity:1}
-#login{position:fixed;inset:0;background:var(--ink);color:#fff;display:flex;flex-direction:column;justify-content:center;padding:28px;z-index:9}
+#login{position:fixed;inset:0;background:var(--ink);color:#fff;display:flex;flex-direction:column;justify-content:center;padding:28px;z-index:9;overflow-y:auto}
 #login h1{font-size:44px;margin-bottom:8px}
 #login p{margin:0 0 20px;opacity:.85}
-#login input{margin-bottom:12px}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.names button{background:#ffffff12;border:1px solid #ffffff40;color:#fff;border-radius:12px;padding:14px 12px;font:700 16px "Noto Sans KR",sans-serif;text-align:left;word-break:break-all}
+.names button small{display:block;font-weight:500;font-size:12px;opacity:.7;margin-top:4px}
+.names button:active{background:#ffffff2a}
+.lnote{font-size:13px;opacity:.7}
+#auth{position:fixed;inset:0;background:#0b1630d9;display:flex;align-items:center;justify-content:center;padding:20px;z-index:11}
+.abox{background:#fff;color:var(--ink);width:100%;max-width:380px;border-radius:16px;padding:20px}
+.abox h3{margin:0 0 6px;font:400 24px "Black Han Sans",sans-serif}
+.abox p{margin:0 0 14px;color:var(--mute);font-size:14px;line-height:1.5}
+.abox input{margin-bottom:10px}
+.abox label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+.pin{letter-spacing:10px;text-align:center;font-size:22px!important}
+.safe{background:#eaf6ef;border:1px solid #bfe3cd;color:#165f35;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;margin-bottom:14px}
+.abtn{display:flex;gap:8px;margin-top:6px}
+.mdel{background:none;border:0;color:var(--no);font:700 12px "Noto Sans KR",sans-serif;padding:0 0 0 10px}
+.pinst{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;margin-left:6px;white-space:nowrap}
+.pinst.ok{background:#eaf6ef;color:#165f35}.pinst.no{background:#f2f4f8;color:var(--mute)}
+.mem .btns{margin-left:auto;display:flex;gap:6px;flex:0 0 auto}
+.mem .x{white-space:nowrap}
+.mem .nm{min-width:0}
+.mem .btns .x{margin-left:0}
 /* 메뉴 */
 .who::after{content:" ▾";opacity:.7}
 #menu{position:fixed;inset:0;z-index:7}
@@ -147,9 +167,15 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 
 <div id="login" class="hide">
   <h1>NBA2K<br>팀 스케줄</h1>
-  <p>팀에서 쓰는 닉네임을 입력하세요. 매번 같은 닉네임을 써야 기록이 이어져요.</p>
-  <input id="nick" maxlength="10" placeholder="닉네임 (최대 10자)" autocomplete="off">
-  <button class="primary" id="nickBtn">시작하기</button>
+  <p>내 이름을 눌러주세요</p>
+  <div class="names" id="nameList"></div>
+  <p class="lnote">명단에 이름이 없으면 구단주에게 추가해달라고 하세요.</p>
+</div>
+<div id="auth" class="hide">
+  <div class="abox" role="dialog" aria-modal="true" aria-labelledby="atitle">
+    <h3 id="atitle"></h3>
+    <div id="abody"></div>
+  </div>
 </div>
 
 <header>
@@ -229,8 +255,9 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 <script>
 const SB = 'https://mxearjfzsyoxoskrucqz.supabase.co/rest/v1';
 const KEY = 'sb_publishable_3Is3fY2FoHebEqhz1F6vIQ_qHDDa6Mf';
+const OWNER = 'ggWorker';
 const $ = id => document.getElementById(id);
-let me = '', day = '', status = '', shareText = '';
+let me = '', token = '', owner = false, day = '', status = '', shareText = '';
 
 async function api(path, opt = {}) {
   const r = await fetch(SB + path, { ...opt, headers: { apikey: KEY, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
@@ -238,28 +265,145 @@ async function api(path, opt = {}) {
   if (!r.ok) throw new Error(txt);
   return txt ? JSON.parse(txt) : null;
 }
-const upsert = (table, conflict, body) => api(`/${table}?on_conflict=${conflict}`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(body) });
-const q = encodeURIComponent;
+const rpc = (fn, body) => api('/rpc/' + fn, { method: 'POST', body: JSON.stringify(body || {}) });
+const call = (fn, body) => rpc(fn, { p_token: token, ...(body || {}) });   // 로그인한 사람으로 실행
 const why = e => { try { return String(JSON.parse(e.message).message).slice(0, 80); } catch (_) { return String(e.message).slice(0, 80); } };
+// 실패 처리: 로그인이 풀렸으면 다시 로그인 화면으로
+function fail(e, prefix) {
+  const m = why(e);
+  if (/login required/.test(m)) { toast('다시 로그인해주세요', 3500); clearAuth(); showLogin(); return; }
+  if (/not allowed/.test(m)) return toast('권한이 없어요 (본인 것만 바꿀 수 있어요)', 4000);
+  toast((prefix ? prefix + ': ' : '') + m, 6000);
+}
 
 function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.id); toast.id = setTimeout(() => t.classList.remove('show'), ms || 2200); }
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const isOwner = () => owner;
+const RN = { 1: 'PG', 2: 'SG', 3: 'SF', 4: 'PF', 5: 'C' };
 
-/* ---------- 로그인 ---------- */
-function loadMe() {
-  try { me = localStorage.getItem('nick2k') || ''; } catch (e) { me = ''; }
-  $('who').textContent = me || '닉네임';
-  $('login').classList.toggle('hide', !!me);
-  if (me) { $('myTitle').textContent = me + '님의 일정'; refresh(); }
+/* ---------- 로그인 (이름 + PIN) ---------- */
+function saveAuth() { try { localStorage.setItem('auth2k', JSON.stringify({ name: me, token, owner })); } catch (e) {} }
+function clearAuth() { me = ''; token = ''; owner = false; try { localStorage.removeItem('auth2k'); } catch (e) {} }
+function setMe(name, tok, isOwn) {
+  me = name; token = tok; owner = !!isOwn; saveAuth();
+  $('who').textContent = me;
+  $('myTitle').textContent = me + '님의 일정';
+  $('login').classList.add('hide'); $('auth').classList.add('hide');
+  refresh();
 }
-$('nickBtn').onclick = () => {
-  const v = $('nick').value.trim();
-  if (!v) return toast('닉네임을 입력하세요');
-  try { localStorage.setItem('nick2k', v); } catch (e) {}
-  loadMe();
-};
-function logout() { try { localStorage.removeItem('nick2k'); localStorage.removeItem('ownerPass2k'); } catch (e) {} ownerPass = ''; $('nick').value = me; loadMe(); }
+async function showLogin() {
+  closeMenu(); closeModal();
+  $('who').textContent = '로그인';
+  $('login').classList.remove('hide');
+  const box = $('nameList'); box.textContent = ''; box.append(el('div', 'lnote', '명단 불러오는 중…'));
+  await loadRoster();
+  box.textContent = '';
+  roster.forEach(m => {
+    const b = el('button', '', m.name); b.type = 'button';
+    b.append(el('small', '', m.roles.length ? m.roles.map(r => r + '번').join(' · ') : '롤 없음'));
+    b.onclick = () => authConfirm(m.name);
+    box.append(b);
+  });
+}
+function authOpen(title, build) {
+  $('atitle').textContent = title;
+  const body = $('abody'); body.textContent = '';
+  build(body);
+  $('auth').classList.remove('hide');
+  const f = body.querySelector('input'); if (f) f.focus();
+}
+const authClose = () => $('auth').classList.add('hide');
+function btnRow(okText, onOk) {
+  const row = el('div', 'abtn');
+  const no = el('button', 'ghost', '취소'); no.type = 'button'; no.onclick = authClose;
+  const ok = el('button', 'primary', okText); ok.type = 'button';
+  ok.onclick = async () => { ok.disabled = true; try { await onOk(); } finally { ok.disabled = false; } };
+  row.append(no, ok);
+  return [row, ok];
+}
+function pinInput(ph) {
+  const i = el('input', 'pin'); i.type = 'password'; i.inputMode = 'numeric'; i.maxLength = 4; i.autocomplete = 'off'; i.placeholder = ph || '••••';
+  i.oninput = () => { i.value = i.value.replace(/\D/g, '').slice(0, 4); };
+  return i;
+}
+const enter = (inp, btn) => { inp.onkeydown = e => { if (e.key === 'Enter') btn.click(); }; };
+
+// 1단계: 이름 한 번 더 쓰기
+function authConfirm(name) {
+  authOpen(name + ' 님 맞나요?', body => {
+    body.append(el('p', '', '본인 확인을 위해 이름을 똑같이 한 번 더 써주세요.'));
+    const inp = el('input'); inp.placeholder = name; inp.autocomplete = 'off'; inp.autocapitalize = 'off'; inp.spellcheck = false;
+    const [row, ok] = btnRow('다음', async () => {
+      if (inp.value.trim() !== name) return toast('이름이 달라요. 대소문자까지 똑같이 써주세요', 3000);
+      try {
+        const st = await rpc('login_status', { p_name: name });
+        if (st === 'pin') authPin(name);
+        else if (st === 'new') authNew(name);
+        else toast('팀 명단에 없는 이름이에요');
+      } catch (e) { toast('연결 실패: ' + why(e), 5000); }
+    });
+    enter(inp, ok);
+    body.append(inp, row);
+  });
+}
+async function doLogin(name, pin, ownerPass) {
+  try {
+    const r = await rpc('login', { p_name: name, p_pin: pin, p_owner_pass: ownerPass || null });
+    if (r.error) return toast(r.error, 3500);
+    setMe(r.name, r.token, r.owner);
+    toast(r.name + ' 님 환영해요! 이 기기에서는 자동으로 로그인돼요', 3500);
+  } catch (e) { toast('로그인 실패: ' + why(e), 5000); }
+}
+// 2단계 A: 처음이면 PIN 만들기
+function authNew(name) {
+  authOpen('PIN 만들기', body => {
+    body.append(el('p', '', '처음이시네요! 숫자 4자리 PIN을 정해주세요. 다른 기기에서 로그인할 때 써요.'));
+    body.append(el('div', 'safe', '🔒 PIN은 암호화되어 저장돼서 구단주도 알 수 없어요. 마음껏 정하세요!'));
+    const p1 = pinInput(), p2 = pinInput();
+    const l1 = el('label', '', 'PIN (숫자 4자리)'), l2 = el('label', '', 'PIN 한 번 더');
+    body.append(l1, p1, l2, p2);
+    let op = null;
+    if (name === OWNER) {
+      op = el('input'); op.type = 'password'; op.placeholder = '구단주 비밀번호'; op.autocomplete = 'off';
+      body.append(el('label', '', '구단주 확인 (처음 한 번만)'), op);
+    }
+    const [row, ok] = btnRow('PIN 만들기', async () => {
+      if (!/^\d{4}$/.test(p1.value)) return toast('PIN은 숫자 4자리예요');
+      if (p1.value !== p2.value) return toast('두 PIN이 달라요');
+      if (op && !op.value) return toast('구단주 비밀번호를 입력하세요');
+      await doLogin(name, p1.value, op && op.value);
+    });
+    enter(op || p2, ok);
+    body.append(row);
+  });
+}
+// 2단계 B: PIN 입력
+function authPin(name) {
+  authOpen('PIN 입력', body => {
+    body.append(el('p', '', name + ' 님의 PIN 4자리를 입력하세요.'));
+    const p = pinInput();
+    const [row, ok] = btnRow('로그인', () => doLogin(name, p.value));
+    enter(p, ok);
+    body.append(p, row, el('div', 'note', 'PIN을 잊었으면 구단주에게 PIN 초기화를 부탁하세요.'));
+  });
+}
+async function logout() {
+  if (token) rpc('logout', { p_token: token }).catch(() => {});
+  clearAuth(); showLogin();
+}
+async function boot() {
+  let a = null;
+  try { a = JSON.parse(localStorage.getItem('auth2k') || 'null'); localStorage.removeItem('nick2k'); localStorage.removeItem('ownerPass2k'); } catch (e) {}
+  if (a && a.token) {
+    try { const w = await rpc('whoami', { p_token: a.token }); return setMe(w.name, a.token, w.owner); }
+    catch (e) {
+      if (!/login required/.test(why(e))) return setMe(a.name, a.token, a.owner);   // 인터넷 문제면 기억한 대로
+      clearAuth();
+    }
+  }
+  showLogin();
+}
 
 /* ---------- 탭 ---------- */
 function tab(name) {
@@ -350,7 +494,17 @@ function render(att, av) {
     const left = el('div'); left.append(el('b', '', a.member));
     const t = time[a.member];
     if (t && a.status !== '불참') left.append(el('span', 't', `${fmtT(t.start_time)}부터`));
-    row.append(left, el('span', 'tag ' + a.status, a.status));
+    const right = el('div'); right.append(el('span', 'tag ' + a.status, a.status));
+    if (a.member === me || isOwner()) {
+      const d = el('button', 'mdel', '삭제'); d.type = 'button';
+      d.setAttribute('aria-label', a.member + ' 응답 삭제');
+      d.onclick = async () => {
+        if (!confirm(a.member === me ? '내 응답을 지울까요?' : a.member + ' 님의 응답을 지울까요?')) return;
+        try { await call('att_delete', { p_member: a.member, p_day: day }); toast('지웠어요'); refresh(); } catch (e) { fail(e, '삭제 실패'); }
+      };
+      right.append(d);
+    }
+    row.append(left, right);
     team.append(row);
   });
 
@@ -365,7 +519,7 @@ function render(att, av) {
     hero.append(el('div', 'big', '--:--'), el('div', 'sub', '참석 체크하고 시작 시간을 저장하면 계산돼요'));
   }
 
-  // 카톡 공유용 요약 문구
+  // 카톡 공유용 요약 문구 (버튼은 지금 숨김)
   const [, mm, dd] = day.split('-').map(Number);
   const wd = '일월화수목금토'[new Date(day + 'T00:00').getDay()];
   const no = att.filter(a => a.status === '불참');
@@ -396,13 +550,8 @@ $('save').onclick = async () => {
   const st = $('st').value;
   if (status === '참석' && !st) return toast('시작 시간을 입력하세요');
   $('save').disabled = true;
-  try {
-    await upsert('attendance', 'member,day', { member: me, day, status });
-    if (status === '불참') await api(`/availability?member=eq.${q(me)}&day=eq.${day}`, { method: 'DELETE' });
-    else await upsert('availability', 'member,day', { member: me, day, start_time: st, end_time: '' });
-    toast('저장했어요');
-    refresh();
-  } catch (e) { toast('저장 실패: ' + why(e), 6000); }
+  try { await call('att_save', { p_day: day, p_status: status, p_start: st }); toast('저장했어요'); refresh(); }
+  catch (e) { fail(e, '저장 실패'); }
   $('save').disabled = false;
 };
 
@@ -423,10 +572,18 @@ async function loadVideos() {
       const a = el('a', '', v.title || v.url);
       a.href = /^https?:\/\//.test(v.url) ? v.url : '#'; a.target = '_blank'; a.rel = 'noopener noreferrer';
       const meta = el('small', '', `${v.member} · ${new Date(v.created_at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })}`);
-      if (v.member === me) {
-        const d = el('button', 'del', '삭제');
-        d.onclick = async () => { await api(`/videos?id=eq.${v.id}`, { method: 'DELETE' }); loadVideos(); };
-        meta.append(d);
+      if (v.member === me || isOwner()) {
+        const ed = el('button', 'del', '수정'); ed.type = 'button'; ed.style.color = 'var(--court)';
+        ed.onclick = async () => {
+          const t = prompt('영상 설명 수정 (최대 60자)', v.title || ''); if (t === null) return;
+          try { await call('video_update', { p_id: v.id, p_title: t }); loadVideos(); } catch (e) { fail(e, '수정 실패'); }
+        };
+        const d = el('button', 'del', '삭제'); d.type = 'button';
+        d.onclick = async () => {
+          if (!confirm('이 영상을 삭제할까요?')) return;
+          try { await call('video_delete', { p_id: v.id }); loadVideos(); } catch (e) { fail(e, '삭제 실패'); }
+        };
+        meta.append(ed, d);
       }
       info.append(a, meta);
       row.append(thumb, info);
@@ -439,22 +596,16 @@ $('vadd').onclick = async () => {
   if (!/^https?:\/\//.test(url)) return toast('http로 시작하는 링크를 붙여넣으세요');
   $('vadd').disabled = true;
   try {
-    await api('/videos', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ member: me, url, title: title || null }) });
+    await call('video_add', { p_url: url, p_title: title });
     $('vurl').value = ''; $('vtitle').value = '';
     toast('공유했어요'); loadVideos();
-  } catch (e) { toast('공유 실패: ' + why(e), 6000); }
+  } catch (e) { fail(e, '공유 실패'); }
   $('vadd').disabled = false;
 };
 
 /* ---------- 메뉴 ---------- */
-const OWNER = 'ggWorker';
-const RN = { 1: 'PG', 2: 'SG', 3: 'SF', 4: 'PF', 5: 'C' };
 const CATS = [['team', '팀에 대한 의견'], ['1', '1번 롤에 대한 의견'], ['2', '2번 롤에 대한 의견'], ['3', '3번 롤에 대한 의견'], ['4', '4번 롤에 대한 의견'], ['5', '5번 롤에 대한 의견']];
 const catName = k => (CATS.find(c => c[0] === k) || [k, k])[1];
-const isOwner = () => me === OWNER;
-const rpc = (fn, body) => api('/rpc/' + fn, { method: 'POST', body: JSON.stringify(body) });
-let ownerPass = '';
-try { ownerPass = localStorage.getItem('ownerPass2k') || ''; } catch (e) {}
 
 function menuItem(icon, title, desc, onclick) {
   const b = el('button', 'mi'); b.type = 'button';
@@ -474,16 +625,16 @@ function openMenu() {
     const recv = menuItem('📥', '요청받은 내용', '팀원들이 보낸 메시지', openReceived);
     z.append(el('div', 'lbl', '구단주 전용'), recv);
     pop.append(el('div', 'msep'), z);
-    if (ownerPass) rpc('requests_list', { pass: ownerPass }).then(list => { if (list && list.length) recv.append(el('span', 'cnt', String(list.length))); }).catch(() => {});
+    call('requests_list2').then(list => { if (list && list.length) recv.append(el('span', 'cnt', String(list.length))); }).catch(() => {});
   }
-  const out = el('button', 'mi sub', '닉네임 변경 (로그아웃)'); out.type = 'button';
+  const out = el('button', 'mi sub', '로그아웃 (다른 이름으로 접속)'); out.type = 'button';
   out.onclick = () => { closeMenu(); logout(); };
   pop.append(el('div', 'msep'), out);
   $('menu').classList.remove('hide');
   pop.querySelector('button').focus();
 }
 function closeMenu() { $('menu').classList.add('hide'); }
-$('who').onclick = () => { if (!me) return loadMe(); $('menu').classList.contains('hide') ? openMenu() : closeMenu(); };
+$('who').onclick = () => { if (!me) return showLogin(); $('menu').classList.contains('hide') ? openMenu() : closeMenu(); };
 $('menu').onclick = e => { if (e.target === $('menu')) closeMenu(); };
 
 /* ---------- 공통 팝업 ---------- */
@@ -499,38 +650,21 @@ function closeModal() { $('modal').classList.add('hide'); modalRender = null; }
 const rerender = () => { if (modalRender) modalRender($('mbody')); };
 $('mclose').onclick = closeModal;
 $('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeModal(); } });
-
-// 구단주 비밀번호 확인 (처음 한 번만)
-function ownerGate(box, after) {
-  const c = el('div', 'card');
-  c.append(el('h2', '', '🔒 구단주 확인'), el('div', 'note', '처음 한 번만 입력하면 이 기기에서 기억해요.'));
-  const inp = el('input'); inp.type = 'password'; inp.placeholder = '구단주 비밀번호'; inp.style.margin = '12px 0';
-  const b = el('button', 'primary', '확인');
-  b.onclick = async () => {
-    const v = inp.value; if (!v) return toast('비밀번호를 입력하세요');
-    b.disabled = true;
-    try {
-      if (await rpc('owner_check', { pass: v })) { ownerPass = v; try { localStorage.setItem('ownerPass2k', v); } catch (e) {} after(); }
-      else toast('비밀번호가 맞지 않아요');
-    } catch (e) { toast('확인 실패: ' + why(e), 6000); }
-    b.disabled = false;
-  };
-  inp.onkeydown = e => { if (e.key === 'Enter') b.click(); };
-  c.append(inp, b);
-  box.append(c);
-}
-function ownerFail(e) {
-  if (/not allowed/.test(e.message)) { ownerPass = ''; try { localStorage.removeItem('ownerPass2k'); } catch (_) {} toast('구단주 비밀번호를 다시 입력해주세요'); rerender(); }
-  else toast('실패: ' + why(e), 6000);
-}
+$('auth').onclick = e => { if (e.target === $('auth')) authClose(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeModal(); authClose(); } });
 
 /* ---------- 1. 팀 인원 현황 ---------- */
 const DEFAULT_ROSTER = [['ggWorker', [1, 3]], ['Grracias', [2, 3, 4]], ['JustGodori', [3, 4, 5]], ['jin_0857', [3, 5]], ['HO-SHIN', [5]]].map(([name, roles]) => ({ name, roles }));
 let roster = DEFAULT_ROSTER, rosterLive = false;
 async function loadRoster() {
-  try { roster = await api('/roster?select=name,roles&order=created_at.asc,name.asc'); rosterLive = true; }
-  catch (e) { roster = DEFAULT_ROSTER; rosterLive = false; }
+  try {
+    // 구단주는 PIN 설정 여부까지 함께 받아요
+    roster = (isOwner() && token) ? await call('roster_admin') : await api('/roster?select=name,roles&order=created_at.asc,name.asc');
+    rosterLive = true;
+  } catch (e) {
+    if (/login required/.test(why(e))) return fail(e);
+    roster = DEFAULT_ROSTER; rosterLive = false;
+  }
   roster.forEach(m => m.roles = (m.roles || []).map(Number).sort());
   roster.sort((a, b) => (b.name === OWNER) - (a.name === OWNER));
 }
@@ -545,12 +679,12 @@ async function openRoster() {
   if (modalRender) { modalRender = renderRoster; rerender(); }
 }
 async function saveMember(name, roles) {
-  try { await rpc('roster_save', { pass: ownerPass, p_name: name, p_roles: roles }); await loadRoster(); rerender(); return true; }
-  catch (e) { ownerFail(e); return false; }
+  try { await call('roster_save2', { p_name: name, p_roles: roles }); await loadRoster(); rerender(); return true; }
+  catch (e) { fail(e, '저장 실패'); rerender(); return false; }
 }
 function renderRoster(box) {
   box.textContent = '';
-  const edit = isOwner() && rosterLive && !!ownerPass;
+  const edit = isOwner() && rosterLive;
   const total = roster.reduce((n, m) => n + m.roles.length, 0);
   const empty = [1, 2, 3, 4, 5].filter(r => !roster.some(m => m.roles.includes(r))).length;
 
@@ -578,14 +712,25 @@ function renderRoster(box) {
     const top = el('div', 'top');
     const nm = el('div', 'nm', m.name);
     if (m.name === OWNER) nm.append(el('span', 'crown', '👑 구단주'));
+    if (edit && 'has_pin' in m) nm.append(el('span', 'pinst ' + (m.has_pin ? 'ok' : 'no'), m.has_pin ? 'PIN 설정됨' : 'PIN 없음'));
     top.append(el('div', 'avatar', m.name[0].toUpperCase()), nm);
-    if (edit) {
+    if (edit && m.name !== OWNER) {
+      const btns = el('div', 'btns');
+      if (m.has_pin) {
+        const rs = el('button', 'x', 'PIN 초기화'); rs.type = 'button'; rs.style.color = 'var(--court)';
+        rs.onclick = async () => {
+          if (!confirm(m.name + ' 님의 PIN을 초기화할까요?\n모든 기기에서 로그아웃되고, 다음 로그인 때 새 PIN을 만들어요.')) return;
+          try { await call('pin_reset', { p_name: m.name }); await loadRoster(); rerender(); toast('PIN을 초기화했어요'); } catch (e) { fail(e, '실패'); }
+        };
+        btns.append(rs);
+      }
       const x = el('button', 'x', '삭제'); x.type = 'button';
       x.onclick = async () => {
         if (!confirm(m.name + ' 님을 팀에서 삭제할까요?')) return;
-        try { await rpc('roster_delete', { pass: ownerPass, p_name: m.name }); await loadRoster(); rerender(); toast('삭제했어요'); } catch (e) { ownerFail(e); }
+        try { await call('roster_delete2', { p_name: m.name }); await loadRoster(); rerender(); toast('삭제했어요'); } catch (e) { fail(e, '삭제 실패'); }
       };
-      top.append(x);
+      btns.append(x);
+      top.append(btns);
     }
     const roles = el('div', 'roles');
     if (edit) {
@@ -604,9 +749,8 @@ function renderRoster(box) {
   });
 
   if (!isOwner()) return;
-  box.append(el('div', 'msec', '구단주 전용 · 팀원 관리'));
-  if (!rosterLive) { box.append(el('div', 'warn', '팀원 목록을 서버에서 불러오지 못했어요. Supabase에 roster 테이블을 만들어야 추가·삭제가 저장돼요. (지금 보이는 건 기본 목록이에요)')); return; }
-  if (!ownerPass) return ownerGate(box, rerender);
+  box.append(el('div', 'msec', '구단주 전용 · 팀원 추가'));
+  if (!rosterLive) { box.append(el('div', 'warn', '팀원 목록을 서버에서 불러오지 못했어요. 잠시 후 다시 열어주세요.')); return; }
 
   const add = el('div', 'addbox');
   const name = el('input'); name.maxLength = 20; name.placeholder = '새 팀원 닉네임'; name.autocomplete = 'off';
@@ -628,7 +772,7 @@ function renderRoster(box) {
     btn.disabled = false;
   };
   add.append(name, roles, btn);
-  box.append(add);
+  box.append(add, el('div', 'note', '추가된 팀원은 로그인 화면에서 자기 이름을 눌러 PIN을 만들면 돼요.'));
 }
 
 /* ---------- 2. 요청하기 ---------- */
@@ -658,10 +802,8 @@ function renderRequest(box) {
     const message = ta.value.trim();
     if (!message) return toast('내용을 입력하세요');
     b.disabled = true;
-    try {
-      await api('/requests', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ category: reqCat, member: me, message }) });
-      ta.value = ''; closeModal(); toast('구단주에게 몰래 전달했어요 🤫');
-    } catch (e) { toast('보내기 실패: ' + why(e), 6000); }
+    try { await call('request_send', { p_category: reqCat, p_message: message }); ta.value = ''; closeModal(); toast('구단주에게 몰래 전달했어요 🤫'); }
+    catch (e) { fail(e, '보내기 실패'); }
     b.disabled = false;
   };
   b.style.marginTop = '12px';
@@ -671,17 +813,12 @@ function renderRequest(box) {
 /* ---------- 구단주: 요청받은 내용 ---------- */
 let recvFilter = 'all', recvList = [];
 async function openReceived() {
+  recvList = [];
   openModal('요청받은 내용', renderReceived);
-  await loadReceived();
-}
-async function loadReceived() {
-  if (!ownerPass) return;
-  try { recvList = await rpc('requests_list', { pass: ownerPass }) || []; rerender(); }
-  catch (e) { ownerFail(e); }
+  try { recvList = await call('requests_list2') || []; rerender(); } catch (e) { fail(e, '불러오기 실패'); }
 }
 function renderReceived(box) {
   box.textContent = '';
-  if (!ownerPass) return ownerGate(box, () => { rerender(); loadReceived(); });
   const counts = { all: recvList.length };
   recvList.forEach(r => counts[r.category] = (counts[r.category] || 0) + 1);
   box.append(catChips(recvFilter, k => { recvFilter = k; rerender(); }, counts));
@@ -695,7 +832,7 @@ function renderReceived(box) {
     const x = el('button', 'x', '삭제'); x.type = 'button';
     x.onclick = async () => {
       if (!confirm('이 요청을 삭제할까요?')) return;
-      try { await rpc('requests_delete', { pass: ownerPass, p_id: r.id }); recvList = recvList.filter(v => v.id !== r.id); rerender(); } catch (e) { ownerFail(e); }
+      try { await call('requests_delete2', { p_id: r.id }); recvList = recvList.filter(v => v.id !== r.id); rerender(); } catch (e) { fail(e, '삭제 실패'); }
     };
     top.append(x);
     c.append(top, el('p', '', r.message));
@@ -707,7 +844,7 @@ function renderReceived(box) {
 day = ymd(new Date());
 showTime();
 buildDays();
-loadMe();
+boot();
 setInterval(() => { if (!document.hidden && me && !$('viewToday').classList.contains('hide')) refresh(); }, 30000);
 </script>
 </body>
