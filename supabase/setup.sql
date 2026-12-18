@@ -76,6 +76,13 @@ begin
   delete from requests where id = p_id;
 end $$;
 
+-- 4) 사이트(공개 키)에서 쓸 권한만 허용
+grant select on public.roster to anon, authenticated;
+grant insert on public.requests to anon, authenticated;
+grant execute on function public.owner_check(text), public.roster_save(text,text,smallint[]),
+  public.roster_delete(text,text), public.requests_list(text), public.requests_delete(text,bigint)
+  to anon, authenticated;
+
 -- 구단주 비밀번호 설정 (나중에 바꿀 때도 이 줄만 다시 실행)
 insert into public.owner_secret (id, pass) values (1, '여기에_비밀번호')
 on conflict (id) do update set pass = excluded.pass;
