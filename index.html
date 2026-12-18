@@ -1053,7 +1053,6 @@ function eventCard(e) {
     if (p.mine && e.my_vote !== p.id) nm.append(el('small', '', ' · 내 제안'));
     row.append(nm);
     const right = el('span', 'pr');
-    if (p.by) right.append(el('small', '', p.by));
     if (showVotes) right.append(el('b', '', (p.votes || 0) + '표'));
     if ((p.mine && e.phase === 'propose') || isOwner()) {
       const x = el('button', 'px', '✕'); x.type = 'button'; x.setAttribute('aria-label', p.name + ' 안건 삭제');

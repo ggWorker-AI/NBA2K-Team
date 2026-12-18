@@ -65,7 +65,7 @@ language sql security definer set search_path = public stable as $$
 $$;
 
 -- ---------- 읽기: 이벤트 목록 ----------
--- 투표 중에는 득표수를 숨기고(구단주만 봄), 결정되면 모두에게 공개해요. 제안한 사람은 구단주만 봐요.
+-- 투표 중에는 득표수를 숨기고(구단주만 봄), 결정되면 모두에게 공개해요. 누가 제안했는지는 아무도(구단주도) 못 봐요.
 create or replace function public.events_list(p_token text) returns json
 language plpgsql security definer set search_path = public as $$
 declare me text := _who(p_token); own boolean := _is_owner(me);
@@ -85,7 +85,6 @@ begin
                    where not exists (select 1 from event_votes v where v.event_id = e.id and v.member = r.name)) end,
       'proposals', (select coalesce(json_agg(json_build_object(
           'id', p.id, 'name', p.name, 'mine', p.member = me,
-          'by', case when own then p.member end,
           'votes', case when own or e.status = 'decided'
                         then (select count(*) from event_votes v where v.proposal_id = p.id) end
         ) order by p.created_at), '[]') from event_proposals p where p.event_id = e.id)
