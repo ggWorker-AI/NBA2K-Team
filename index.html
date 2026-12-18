@@ -73,9 +73,12 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .player{position:relative;aspect-ratio:16/9;background:#0b1630;border-radius:10px;overflow:hidden;margin-bottom:10px}
 .player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .player .idle{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ffffffaa;font-size:14px}
-.player .tap{position:absolute;top:0;bottom:56px;width:34%;z-index:2;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.player .tap{position:absolute;top:26%;bottom:30%;width:30%;z-index:2;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .player .tap.l{left:0}.player .tap.r{right:0}
 .player .seek{position:absolute;top:50%;transform:translateY(-50%);z-index:3;background:#000a;color:#fff;font-weight:700;font-size:14px;border-radius:30px;padding:10px 16px;pointer-events:none;opacity:0;transition:opacity .25s}
+.player.full{position:fixed;inset:0;z-index:1000;aspect-ratio:auto;border-radius:0;margin:0;background:#000}
+.player .xfull{display:none;position:absolute;top:10px;left:10px;z-index:4;width:40px;height:40px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:20px;line-height:40px;padding:0}
+.player.full .xfull{display:block}
 .player .seek.l{left:8%}.player .seek.r{right:8%}.player .seek.on{opacity:1}
 .nowt{font-weight:700;font-size:15px;line-height:1.4;margin-bottom:4px;word-break:break-word}
 .nowm{font-size:12px;color:var(--mute)}
@@ -681,6 +684,7 @@ function attachSeek(f) {
     if (!f.isConnected) return;
     const yp = new YT.Player(f, { events: { onReady: () => {
       if (!f.isConnected) return;
+      curYp = yp;
       for (const side of ['l', 'r']) {
         const zone = el('div', 'tap ' + side), bub = el('div', 'seek ' + side);
         let last = 0, streak = 0, single, hideT;
@@ -706,6 +710,30 @@ function attachSeek(f) {
     } } });
   });
 }
+// 영상 누르면 바로 전체화면 (안드로이드: 진짜 전체화면 + 가로, 아이폰: 화면 꽉 채우기)
+let curYp = null;
+function enterFull() {
+  const box = $('player');
+  box.classList.add('full'); document.body.style.overflow = 'hidden';
+  const req = box.requestFullscreen || box.webkitRequestFullscreen;
+  if (req) {
+    try {
+      const r = req.call(box);
+      if (r && r.then) r.then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => {});
+    } catch (e) {}
+  }
+}
+function exitFull() {
+  const box = $('player');
+  box.classList.remove('full'); document.body.style.overflow = '';
+  try { screen.orientation.unlock(); } catch (e) {}
+  const fe = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fe) (document.exitFullscreen || document.webkitExitFullscreen).call(document).catch?.(() => {});
+  try { if (curYp) curYp.pauseVideo(); } catch (e) {}
+}
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
+  if (!(document.fullscreenElement || document.webkitFullscreenElement) && $('player').classList.contains('full')) exitFull();
+}));
 // 영상 재생 (위쪽 플레이어에서)
 function play(v, autoplay) {
   const id = ytId(v.url);
@@ -715,13 +743,15 @@ function play(v, autoplay) {
   f.src = `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${autoplay ? '&autoplay=1' : ''}`;
   f.title = v.title || '영상'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
   $('player').textContent = ''; $('player').append(f);
+  const x = el('button', 'xfull', '✕'); x.type = 'button'; x.setAttribute('aria-label', '전체화면 닫기'); x.onclick = exitFull;
+  $('player').append(x);
   attachSeek(f);
+  if (autoplay) enterFull();
   $('nowTitle').textContent = v.title || v.url;
   if (isLive(v)) $('nowTitle').prepend(el('span', 'live', 'LIVE'));
   const m = $('nowMeta'); m.textContent = `${isLive(v) ? v.member + ' 유튜브 라이브' : v.member} · ${vDate(v)}`;
   const yt = el('a', '', '유튜브에서 보기'); yt.href = v.url; yt.target = '_blank'; yt.rel = 'noopener noreferrer'; m.append(yt);
   document.querySelectorAll('#vlist .vid').forEach(r => r.classList.toggle('on', +r.dataset.id === v.id));
-  if (autoplay) $('nowCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function renderVideos() {
   const lives = videos.filter(isLive).length;
