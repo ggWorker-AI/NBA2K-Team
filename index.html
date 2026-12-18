@@ -209,6 +209,31 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .vopt.on{border-color:var(--court);background:#2a56c614}
 .vopt.on::after{content:" ✔";color:var(--court)}
 .mi .dot{margin-left:auto;background:#d11;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 7px}
+/* 팀전술 */
+.tseg button{font-size:16px;padding:12px 0}
+.tseg button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.tchips{margin:0 -14px 10px}
+.tvar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tvar button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;font:700 14px "Noto Sans KR",sans-serif;color:var(--mute)}
+.tvar button.on{background:var(--court);border-color:var(--court);color:#fff}
+.tcard{padding:12px}
+.thead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tname{font:400 26px "Black Han Sans",sans-serif;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tbtn{font:700 14px "Noto Sans KR",sans-serif;background:var(--ink);color:#fff;border-radius:7px;padding:3px 9px}
+.treplay{background:none;border:1px solid var(--line);border-radius:999px;padding:6px 10px;font:700 12px "Noto Sans KR",sans-serif;color:var(--court);white-space:nowrap}
+.ttip{font-size:13px;font-weight:700;color:#b4470b;background:#fff4ec;border-radius:8px;padding:6px 10px;margin-top:8px}
+.tstage{margin:10px -2px 8px;position:relative}
+.tstage svg{display:block;width:100%;height:auto;border-radius:10px;cursor:pointer}
+.tstage.paused::after{content:"⏸";position:absolute;top:8px;right:10px;background:#16284dcc;color:#fff;border-radius:999px;padding:2px 9px;font-size:14px}
+.tcap{font:700 18px "Noto Sans KR",sans-serif;text-align:center;min-height:28px;margin:4px 0 8px}
+.tsteps{margin:0;padding:0;list-style:none;counter-reset:s}
+.tsteps li{counter-increment:s;display:flex;gap:8px;align-items:baseline;font-size:14px;color:var(--mute);padding:5px 6px;border-radius:7px}
+.tsteps li::before{content:counter(s);font-weight:700;color:var(--mute);min-width:14px}
+.tsteps li.on{background:#2a56c614;color:var(--ink);font-weight:700}
+.tsteps li.on::before{color:var(--court)}
+.tlegend{font-size:11px;color:var(--mute);text-align:center;margin-top:8px}
+.tnote ul{margin:0;padding-left:18px}
+.tnote li{font-size:14px;line-height:1.5;padding:3px 0}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
@@ -234,6 +259,7 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 </header>
 <nav>
   <button id="tabToday" class="on">출석·시간</button>
+  <button id="tabTactic">팀전술</button>
   <button id="tabVideo">영상</button>
 </nav>
 
@@ -264,6 +290,14 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
         <a class="openroom" id="roomLink" href="https://open.kakao.com/o/grAY3T1i" target="_blank" rel="noopener noreferrer">오픈채팅방 열기</a>
       </div>
     </div>
+  </section>
+
+  <section id="viewTactic" class="hide">
+    <div class="seg tseg" id="tacticSeg">
+      <button type="button" data-side="attack" class="on">⚔️ 공격</button>
+      <button type="button" data-side="defense">🛡️ 수비</button>
+    </div>
+    <div id="tacticBody"></div>
   </section>
 
   <section id="viewVideo" class="hide">
@@ -463,13 +497,16 @@ async function boot() {
 
 /* ---------- 탭 ---------- */
 function tab(name) {
-  $('tabToday').classList.toggle('on', name === 'today');
-  $('tabVideo').classList.toggle('on', name === 'video');
-  $('viewToday').classList.toggle('hide', name !== 'today');
-  $('viewVideo').classList.toggle('hide', name !== 'video');
+  ['today', 'tactic', 'video'].forEach(n => {
+    const k = n[0].toUpperCase() + n.slice(1);
+    $('tab' + k).classList.toggle('on', n === name);
+    $('view' + k).classList.toggle('hide', n !== name);
+  });
   if (name === 'video') loadVideos();
+  if (window.Tactics) name === 'tactic' ? Tactics.show() : Tactics.hide();
 }
 $('tabToday').onclick = () => tab('today');
+$('tabTactic').onclick = () => tab('tactic');
 $('tabVideo').onclick = () => tab('video');
 
 /* ---------- 날짜 선택 ---------- */
@@ -1016,7 +1053,6 @@ function eventCard(e) {
     if (p.mine && e.my_vote !== p.id) nm.append(el('small', '', ' · 내 제안'));
     row.append(nm);
     const right = el('span', 'pr');
-    if (p.by) right.append(el('small', '', p.by));
     if (showVotes) right.append(el('b', '', (p.votes || 0) + '표'));
     if ((p.mine && e.phase === 'propose') || isOwner()) {
       const x = el('button', 'px', '✕'); x.type = 'button'; x.setAttribute('aria-label', p.name + ' 안건 삭제');
@@ -1195,5 +1231,6 @@ boot();
 loadTeamName();
 setInterval(() => { if (!document.hidden && me && !$('viewToday').classList.contains('hide')) refresh(); }, 30000);
 </script>
+<script src="tactics.js"></script>
 </body>
 </html>
