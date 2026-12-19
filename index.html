@@ -83,6 +83,12 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .rmeta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}.rmeta b{color:var(--ink);font-size:14px}
 .rmeta .del{margin-left:auto;background:none;border:0;color:var(--no);font-size:12px;padding:0}
 .rbody{margin-top:4px;font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word;color:#222c40}
+.rpeople{margin-top:-4px}
+.rto{background:var(--ball);color:#fff;font-weight:700;font-size:12px;border-radius:999px;padding:2px 8px}
+.rwho{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.rwho button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 12px;font:700 13px "Noto Sans KR",sans-serif;color:var(--ink)}
+.rwho button.dim{color:var(--mute);opacity:.75}
+.rwho button.on{background:var(--ink);border-color:var(--ink);color:#fff;opacity:1}
 .rlabel{font-weight:700;font-size:14px;color:var(--ink);margin:4px 0 8px}
 .rpick{display:flex;gap:6px;margin-bottom:10px}
 .rpick button{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 0;font:700 13px "Noto Sans KR",sans-serif;color:var(--mute)}
@@ -389,14 +395,16 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 
   <section id="viewReview" class="hide">
     <div class="rtabs" id="rtabs"></div>
+    <div class="chips rpeople" id="rpeople"></div>
     <div class="card">
       <div class="vhead"><h2 id="rTitle">PG 피드백</h2><span class="vcount" id="rcount"></span></div>
       <div id="rlist"></div>
     </div>
     <div class="card">
       <h2>✍️ 피드백 등록</h2>
-      <div class="rlabel">누구에게? (롤 고르기)</div>
+      <div class="rlabel">누구에게? (롤 → 사람)</div>
       <div class="rpick" id="rpick"></div>
+      <div class="rwho" id="rwho"></div>
       <textarea id="rBody" maxlength="1000" placeholder="존중하는 말투로, 솔직하게 😊"></textarea>
       <button type="button" class="primary" id="rSend">등록하기</button>
     </div>
@@ -754,12 +762,18 @@ $('save').onclick = async () => {
 
 /* ---------- 영상 ---------- */
 const ytId = u => { const m = u.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return m ? m[1] : ''; };
-/* ---------- 복기하기 (롤별 피드백) ---------- */
-let rNotes = [], rRole = 1, rPickRole = 1;
+/* ---------- 복기하기 (롤별 → 사람별 피드백) ---------- */
+let rNotes = [], rRole = 1, rPerson = '', rPickRole = 1, rPickWho = '';
 async function loadReview() {
   renderReview();
-  try { rNotes = await call('review_list'); renderReview(); }
+  try { if (!rosterLive) await loadRoster(); rNotes = await call('review_list'); renderReview(); }
   catch (e) { fail(e, '불러오지 못했어요'); }
+}
+// 그 롤 사람들: 명단에서 그 롤인 사람 + 그 롤로 피드백 받은 사람
+function rPeople(role) {
+  const names = roster.filter(m => (m.roles || []).includes(role)).map(m => m.name);
+  rNotes.filter(x => x.role === role && x.target).forEach(x => { if (!names.includes(x.target)) names.push(x.target); });
+  return names;
 }
 function renderReview() {
   const tabsEl = $('rtabs'); tabsEl.textContent = '';
@@ -767,18 +781,30 @@ function renderReview() {
     const n = rNotes.filter(x => x.role === r).length;
     const b = el('button', r === rRole ? 'on' : ''); b.type = 'button';
     b.append(el('b', '', RN[r]), el('span', '', n ? String(n) : ''));
-    b.onclick = () => { rRole = r; rPickRole = r; renderReview(); };
+    b.onclick = () => { rRole = r; rPerson = ''; rPickRole = r; rPickWho = ''; renderReview(); };
     tabsEl.append(b);
   }
-  $('rTitle').textContent = RN[rRole] + ' 피드백';
-  const list = rNotes.filter(x => x.role === rRole);
+  // 사람별 버튼
+  const roleNotes = rNotes.filter(x => x.role === rRole);
+  const pp = $('rpeople'); pp.textContent = '';
+  const people = rPeople(rRole);
+  if (rPerson && !people.includes(rPerson)) rPerson = '';
+  [['', '전체', roleNotes.length], ...people.map(nm => [nm, nm, roleNotes.filter(x => x.target === nm).length])].forEach(([k, label, n]) => {
+    const b = el('button', k === rPerson ? 'on' : '', label); b.type = 'button';
+    if (n) b.append(el('span', 'n', String(n)));
+    b.onclick = () => { rPerson = k; if (k) rPickWho = k; renderReview(); };
+    pp.append(b);
+  });
+  $('rTitle').textContent = RN[rRole] + (rPerson ? ' · ' + rPerson : '') + ' 피드백';
+  const list = roleNotes.filter(x => !rPerson || x.target === rPerson);
   $('rcount').textContent = list.length ? list.length + '개' : '';
   const box = $('rlist'); box.textContent = '';
   if (!list.length) box.append(el('div', 'empty', '아직 피드백이 없어요. 아래에서 등록해 보세요.'));
   list.forEach(x => {
     const row = el('div', 'rnote');
     const meta = el('div', 'rmeta');
-    meta.append(el('b', '', x.author), el('span', '', new Date(x.created_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })));
+    if (x.target) meta.append(el('span', 'rto', '→ ' + x.target));
+    meta.append(el('span', '', x.author + ' · ' + new Date(x.created_at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' })));
     if (x.author === me || isOwner()) {
       const d = el('button', 'del', '삭제'); d.type = 'button';
       d.onclick = async () => {
@@ -790,20 +816,31 @@ function renderReview() {
     row.append(meta, el('div', 'rbody', x.body));
     box.append(row);
   });
+  // 등록: 롤 → 사람
   const pick = $('rpick'); pick.textContent = '';
   for (let r = 1; r <= 5; r++) {
     const b = el('button', r === rPickRole ? 'on' : '', r + ' ' + RN[r]); b.type = 'button';
-    b.onclick = () => { rPickRole = r; renderReview(); };
+    b.onclick = () => { rPickRole = r; rPickWho = ''; renderReview(); };
     pick.append(b);
   }
+  const wp = $('rwho'); wp.textContent = '';
+  const mine = roster.filter(m => (m.roles || []).includes(rPickRole)).map(m => m.name);
+  const others = roster.map(m => m.name).filter(nm => !mine.includes(nm));
+  [...mine, ...others].forEach(nm => {
+    const b = el('button', (nm === rPickWho ? 'on' : '') + (mine.includes(nm) ? '' : ' dim'), nm); b.type = 'button';
+    b.onclick = () => { rPickWho = nm; renderReview(); };
+    wp.append(b);
+  });
 }
 $('rSend').onclick = async () => {
   const body = $('rBody').value.trim();
+  if (!rPickWho) return toast('누구에게 줄 피드백인지 골라주세요');
   if (!body) return toast('내용을 적어주세요');
   $('rSend').disabled = true;
   try {
-    await call('review_add', { p_role: rPickRole, p_body: body });
-    $('rBody').value = ''; rRole = rPickRole; toast(RN[rPickRole] + '에게 피드백을 남겼어요');
+    await call('review_add', { p_role: rPickRole, p_body: body, p_target: rPickWho });
+    $('rBody').value = ''; rRole = rPickRole; rPerson = rPickWho;
+    toast(rPickWho + '님(' + RN[rPickRole] + ')에게 피드백을 남겼어요');
     loadReview();
   } catch (e) { fail(e, '등록 실패'); }
   finally { $('rSend').disabled = false; }
@@ -1486,7 +1523,7 @@ boot();
 loadTeamName();
 setInterval(() => { if (!document.hidden && me && !$('viewToday').classList.contains('hide')) refresh(); }, 30000);
 </script>
-<script src="tactics.js?v=20261219b"></script>
+<script src="tactics.js?v=20261220"></script>
 <script>
 // 타이틀 누르면 팀 기조 (바깥 누르면 닫힘)
 document.getElementById('appTitle').addEventListener('click', () => document.getElementById('creed').classList.remove('hide'));
