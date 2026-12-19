@@ -448,41 +448,77 @@
       root.append(c);
     });
   }
-  /* ---------------- 전체보기 (한 화면에 모든 전술) ---------------- */
+  /* ---------------- 전체보기: 스크롤 없이 가로 화면 한 장에 ---------------- */
+  // 전체보기용 한 줄 (구단주 시트처럼 짧게)
+  const SHORT = {
+    '렙 컷': '2번 스윙컷', '렙 백': '2번 스윙 후 리턴 (패스백)', '렙 슬립': '2번 스윙 도중 5번 슬립', '페이크 렙': '2번과 절반 스윙',
+    'PP': '4번 코너컷 + 2번 코너로', '리버스PP': '2번컷 + 4번 윙으로', '오프픽': '2번쪽 픽', '오프픽 슬립': '2번 픽 서는 척 → 5번 슬립',
+    '탑키': '4번 코너 가는 척 → 탑', '탑키 슬립': '5번 오프스크린 → 슬립', '탑키 팝': '5번 오프스크린 → 팝',
+    '플레어업': '코너 ▶ 윙으로 올리기', '덱스터': '코너 ▶ 윙 · 2번 V컷 코너 캐샷', '오버로드': '1번 코너 드리블 · 3번 컷 → 탑',
+    '윙 컷': '코너 가는 척 → 45에서 컷', '윙 스탑': '45에 멈춰 캐샷', '나오스': '2번 패스 → 1번 코너 · 센터 픽',
+    '일자': '중앙으로', '크로스': '2번과 3번이 교차로', '크로스백': '교차하다 각자 코너 복귀',
+    '속공 패스백': '5번 → 2번 → 3번 → 2번 캐샷', '패스백 컷': '5번 → 3번 → 2번 컷인',
+    '리버스': '빈 코너 3번 · 핸들러 4번', '트라이앵글': '빈 코너 4번 · 핸들러 3번', '킹스': '3번 핸들러 · 4번→2번 자리 · 2번 코너',
+    '리버스 스택': '4번 핸들러 · 3번→2번 자리 · 2번 코너', '펀치': '2번·4번이 막고 있을 때', '하이퍼': '샷클락 부족 / 상대 5번 골밑',
+    '① 투맨 따라붙기': '끝까지 따라붙기', '② 4번 따라가기 요청': '하드픽 → 4번이 따라가기', '③ 스위치': '센 픽 → 스위치',
+    '④ 5OUT 로테이션': '5아웃 · 한 칸씩', '2-3 존 깨기': '공방 비추 · 연습 필요'
+  };
+  const SHEET_W = 2000, SHEET_H = 930;   // 가로 폰 비율(약 2.15:1)로 그리고 화면에 맞게 줄이기
   function overview(which) {
     const list = which === 'attack' ? ATTACK : DEFENSE;
     let v = document.getElementById('tallv');
-    if (!v) { v = el('div'); v.id = 'tallv'; document.body.append(v); }
-    v.textContent = ''; v.scrollTop = 0;
-    const close = () => { v.remove(); document.body.style.overflow = ''; };
+    if (v) v.remove();
+    v = el('div'); v.id = 'tallv'; document.body.append(v);
     document.body.style.overflow = 'hidden';
-    const head = el('div', 'ah');
-    head.append(el('b', '', which === 'attack' ? '⚔️ 공격 전술 전체' : '🛡️ 수비 전술 전체'));
+    const close = () => { window.removeEventListener('resize', fit); v.remove(); document.body.style.overflow = ''; };
     const x = el('button', 'ax', '✕'); x.type = 'button'; x.setAttribute('aria-label', '닫기'); x.onclick = close;
-    head.append(x); v.append(head);
-    v.append(el('div', 'ahint', '전술을 누르면 움짤로 볼 수 있어요'));
+    const rot = el('div', 'rot'); rot.append(el('span', '', '📱 폰을 가로로 돌리면 크게 보여요'));
+    const sheet = el('div', 'sheet'); sheet.style.width = SHEET_W + 'px'; sheet.style.height = SHEET_H + 'px';
+    const head = el('div', 'sh');
+    head.append(el('b', '', which === 'attack' ? '⚔️ 공격 전술' : '🛡️ 수비 전술'), el('span', '', '전술을 누르면 움짤로 볼 수 있어요'));
+    const cols = el('div', 'cols');
+    cols.style.height = (SHEET_H - 36 - 64 - 8) + 'px';
     const groups = [...new Set(list.map(p => p.g))];
     groups.forEach(g => {
       const box = el('div', 'ag');
-      box.append(el('div', 'agn', g));
-      if (g === 'Wrap') box.append(el('div', 'agt', '많이 써라!'));
+      const gh = el('div'); gh.append(el('span', 'agn', g)); if (g === 'Wrap') gh.append(el('span', 'agt', '많이 써라!'));
+      box.append(gh);
       list.filter(p => p.g === g).forEach((p, i) => {
         const r = el('button', 'ar'); r.type = 'button';
         const d = el('div', 'apd');
-        if (p.btn) d.append(el('div', 'apk', p.btn + ' 패스'));
-        d.append(el('div', 'apt', p.tip || p.steps.map(x => x.c).slice(0, 2).join(' → ')));
+        if (p.btn) d.append(el('span', 'apk', p.btn + ' '));
+        d.append(el('span', 'apt', SHORT[p.n] || p.tip || p.steps.map(s => s.c).slice(0, 2).join(' → ')));
         r.append(el('div', 'apn', p.n), d);
         r.onclick = () => { side = which; group = g; idx = i; close(); render(); const c = document.querySelector('.tcard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
         box.append(r);
       });
-      v.append(box);
+      cols.append(box);
     });
     NOTES[which].forEach(([title, items], k) => {
       const n = el('div', 'an' + (k ? ' k' : ''));
       n.append(el('div', 'anh', title));
       const ul = el('ul'); items.forEach(t => ul.append(el('li', '', t))); n.append(ul);
-      v.append(n);
+      cols.append(n);
     });
+    sheet.append(head, cols);
+    v.append(sheet, x, rot);
+    // 1) 시트 안에 다 들어가는 가장 큰 글자 크기 찾기 (넘치면 오른쪽으로 칸이 생겨요)
+    let best = [0, 4];
+    for (const cc of which === 'attack' ? [3, 4, 5] : [2, 3, 4]) {
+      cols.style.columnCount = cc;
+      let f = 60; sheet.style.fontSize = f + 'px';
+      while (f > 14 && cols.scrollWidth > cols.clientWidth + 2) { f -= 1; sheet.style.fontSize = f + 'px'; }
+      if (f > best[0]) best = [f, cc];
+    }
+    cols.style.columnCount = best[1]; sheet.style.fontSize = best[0] + 'px';
+    // 2) 화면 크기에 맞게 통째로 줄이기 (스크롤 없음)
+    function fit() {
+      const W = window.innerWidth, H = window.innerHeight;
+      const k = Math.min(W / SHEET_W, H / SHEET_H);
+      sheet.style.transform = `translate(${(W - SHEET_W * k) / 2}px, ${(H - SHEET_H * k) / 2}px) scale(${k})`;
+    }
+    fit();
+    window.addEventListener('resize', fit);
   }
 
   window.Tactics = {
