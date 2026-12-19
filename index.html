@@ -84,9 +84,16 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .rnote.star .rbody{font-weight:600}
 .rimgs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
 .rimgs img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:pointer}
+.rnote .edit{border:0;background:none;color:var(--ink);font-size:12px;font-weight:700;padding:0 4px;margin-left:auto}
+.rnote .edit + .del{margin-left:0}
+.redit textarea{min-height:90px;margin:6px 0}
+.rebtn{display:flex;gap:8px;justify-content:flex-end}
+.rebtn button{width:auto;padding:8px 16px;border-radius:8px;font:700 14px "Noto Sans KR",sans-serif}
+.rebtn .ghost{border:1px solid var(--line);background:#fff;color:var(--ink)}
 .rphotos{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .rphotos:empty{display:none}
 .rphotos div{position:relative;width:72px;height:72px}
+.rphotos .gif::after{content:'GIF';position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.7);color:#fff;font:700 10px sans-serif;padding:1px 4px;border-radius:4px}
 .rphotos img{width:100%;height:100%;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
 .rphotos button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--ink);color:#fff;font-size:12px;line-height:22px;padding:0}
 .raddp{display:block;text-align:center;border:1px dashed var(--line);border-radius:8px;padding:10px;margin-bottom:10px;font:700 14px "Noto Sans KR",sans-serif;color:var(--ink);background:#fff}
@@ -426,7 +433,7 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
       <div class="rwho" id="rwho"></div>
       <textarea id="rBody" maxlength="1000" placeholder="존중하는 말투로, 솔직하게 😊"></textarea>
       <div class="rphotos" id="rphotos"></div>
-      <label class="raddp">📷 사진 추가 <small>(최대 6장)</small><input type="file" id="rFile" accept="image/*" multiple hidden></label>
+      <label class="raddp">📷 사진·움짤 추가 <small>(최대 6장, GIF는 3MB까지)</small><input type="file" id="rFile" accept="image/*" multiple hidden></label>
       <button type="button" class="primary" id="rSend">등록하기</button>
     </div>
   </section>
@@ -832,7 +839,22 @@ function renderReview() {
         if (!confirm('이 피드백을 지울까요?')) return;
         try { await call('review_delete', { p_id: x.id }); loadReview(); } catch (e) { fail(e, '삭제 실패'); }
       };
-      meta.append(d);
+      const ed = el('button', 'edit', '편집'); ed.type = 'button';
+      ed.onclick = () => {
+        if (row.querySelector('.redit')) return;
+        const f = el('div', 'redit'), ta = el('textarea'); ta.maxLength = 1000; ta.value = x.body;
+        const sv = el('button', 'primary', '저장'), cc = el('button', 'ghost', '취소'); sv.type = cc.type = 'button';
+        const bd = row.querySelector('.rbody'); bd.hidden = true;
+        cc.onclick = () => { f.remove(); bd.hidden = false; };
+        sv.onclick = async () => {
+          const v = ta.value.trim(); if (!v) return toast('내용을 적어주세요');
+          sv.disabled = true;
+          try { await call('review_edit', { p_id: x.id, p_body: v }); toast('고쳤어요'); loadReview(); }
+          catch (e) { sv.disabled = false; fail(e, '저장 실패'); }
+        };
+        const bt = el('div', 'rebtn'); bt.append(cc, sv); f.append(ta, bt); bd.after(f); ta.focus();
+      };
+      meta.append(ed, d);
     }
     row.append(meta, el('div', 'rbody', x.body));
     const pics = [];
@@ -866,12 +888,16 @@ async function loadPhoto(pid, im) {
   try {
     if (!photoCache.has(pid)) photoCache.set(pid, call('review_photo', { p_id: pid }));
     const d = await photoCache.get(pid);
-    if (typeof d === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d)) { im.src = d; im.classList.remove('ld'); }
+    if (typeof d === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,/.test(d)) { im.src = d; im.classList.remove('ld'); }
   } catch (e) { photoCache.delete(pid); }
 }
 // 사진: 긴 쪽 1280px JPEG로 줄여서 보내기
 let rPhotos = [];
 function shrink(file) {
+  if (file.type === 'image/gif') return new Promise((ok, no) => {   // 움짤은 그대로 (줄이면 멈춘 사진이 돼요)
+    if (file.size > 3 * 1024 * 1024) return no(new Error('움짤(GIF)은 3MB까지예요 (' + (file.size / 1048576).toFixed(1) + 'MB)'));
+    const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => no(new Error('움짤을 열 수 없어요')); fr.readAsDataURL(file);
+  });
   return new Promise((ok, no) => {
     const u = URL.createObjectURL(file), im = new Image();
     im.onload = () => {
@@ -894,7 +920,7 @@ function shrink(file) {
 function drawPhotos() {
   const box = $('rphotos'); box.textContent = '';
   rPhotos.forEach((d, i) => {
-    const w = el('div'), im = document.createElement('img'); im.src = d; im.alt = '';
+    const w = el('div', d.startsWith('data:image/gif') ? 'gif' : ''), im = document.createElement('img'); im.src = d; im.alt = '';
     const x = el('button', '', '✕'); x.type = 'button'; x.onclick = () => { rPhotos.splice(i, 1); drawPhotos(); };
     w.append(im, x); box.append(w);
   });
@@ -903,7 +929,10 @@ $('rFile').onchange = async e => {
   const files = [...e.target.files]; e.target.value = '';
   for (const f of files) {
     if (rPhotos.length >= 6) { toast('사진은 6장까지예요'); break; }
-    try { rPhotos.push(await shrink(f)); } catch (err) { toast(err.message); }
+    try {
+      const d = await shrink(f);
+      rPhotos.push(d);
+    } catch (err) { toast(err.message, 3500); }
   }
   drawPhotos();
 };
@@ -927,14 +956,18 @@ $('rSend').onclick = async () => {
   if (!body && !rPhotos.length) return toast('내용을 적거나 사진을 올려주세요');
   $('rSend').disabled = true;
   try {
-    const args = { p_role: rPickRole, p_body: body, p_target: rPickWho };
-    if (rPhotos.length) args.p_photos = rPhotos;
-    await call('review_add', args);
+    const nid = await call('review_add', { p_role: rPickRole, p_body: body || '📷 사진', p_target: rPickWho });
+    let bad = 0;
+    for (let i = 0; i < rPhotos.length; i++) {
+      $('rSend').textContent = '사진 올리는 중 ' + (i + 1) + '/' + rPhotos.length;
+      try { await call('review_photo_add', { p_note: nid, p_data: rPhotos[i] }); } catch (e) { bad++; }
+    }
+    if (bad) toast('사진 ' + bad + '장은 못 올렸어요 (용량이 크면 줄여서 다시)', 4000);
     $('rBody').value = ''; rPhotos = []; drawPhotos(); rRole = rPickRole; rPerson = rPickWho;
-    toast(rPickWho + '님(' + RN[rPickRole] + ')에게 피드백을 남겼어요');
+    if (!bad) toast(rPickWho + '님(' + RN[rPickRole] + ')에게 피드백을 남겼어요');
     loadReview();
   } catch (e) { fail(e, '등록 실패'); }
-  finally { $('rSend').disabled = false; }
+  finally { $('rSend').disabled = false; $('rSend').textContent = '등록하기'; }
 };
 let videos = [], vFilter = 'all', playing = null;
 async function loadVideos() {
