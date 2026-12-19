@@ -75,6 +75,19 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .tag.참석{background:var(--ok)}.tag.미정{background:var(--maybe)}.tag.불참{background:var(--no)}
 .empty{color:var(--mute);font-size:14px;padding:6px 0}
 .vid{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.rtabs{display:flex;gap:6px;margin-bottom:12px}
+.rtabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 0 7px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:1px;font-family:"Noto Sans KR",sans-serif}
+.rtabs button b{font-size:16px}.rtabs button span{font-size:11px;min-height:14px}
+.rtabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.rnote{border-top:1px solid var(--line);padding:10px 0}
+.rmeta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}.rmeta b{color:var(--ink);font-size:14px}
+.rmeta .del{margin-left:auto;background:none;border:0;color:var(--no);font-size:12px;padding:0}
+.rbody{margin-top:4px;font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word;color:#222c40}
+.rlabel{font-weight:700;font-size:14px;color:var(--ink);margin:4px 0 8px}
+.rpick{display:flex;gap:6px;margin-bottom:10px}
+.rpick button{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 0;font:700 13px "Noto Sans KR",sans-serif;color:var(--mute)}
+.rpick button.on{background:var(--ball);border-color:var(--ball);color:#fff}
+#viewReview textarea{min-height:110px;margin-bottom:10px}
 .pro{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:#fff}
 .proh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.proh b{font-size:17px;color:var(--ink)}
 .ptag{background:var(--ink);color:#fff;font-size:12px;font-weight:700;border-radius:20px;padding:2px 9px}
@@ -307,6 +320,7 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 <nav>
   <button id="tabToday" class="on">출석·시간</button>
   <button id="tabTactic">팀전술</button>
+  <button id="tabReview">복기하기</button>
   <button id="tabVideo">영상</button>
 </nav>
 
@@ -345,6 +359,21 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
       <button type="button" data-side="defense">🛡️ 수비</button>
     </div>
     <div id="tacticBody"></div>
+  </section>
+
+  <section id="viewReview" class="hide">
+    <div class="rtabs" id="rtabs"></div>
+    <div class="card">
+      <div class="vhead"><h2 id="rTitle">PG 피드백</h2><span class="vcount" id="rcount"></span></div>
+      <div id="rlist"></div>
+    </div>
+    <div class="card">
+      <h2>✍️ 피드백 등록</h2>
+      <div class="rlabel">누구에게? (롤 고르기)</div>
+      <div class="rpick" id="rpick"></div>
+      <textarea id="rBody" maxlength="1000" placeholder="존중하는 말투로, 솔직하게 😊"></textarea>
+      <button type="button" class="primary" id="rSend">등록하기</button>
+    </div>
   </section>
 
   <section id="viewVideo" class="hide">
@@ -544,17 +573,19 @@ async function boot() {
 
 /* ---------- 탭 ---------- */
 function tab(name) {
-  ['today', 'tactic', 'video'].forEach(n => {
+  ['today', 'tactic', 'review', 'video'].forEach(n => {
     const k = n[0].toUpperCase() + n.slice(1);
     $('tab' + k).classList.toggle('on', n === name);
     $('view' + k).classList.toggle('hide', n !== name);
   });
   if (name === 'video') loadVideos();
+  if (name === 'review') loadReview();
   if (window.Tactics) name === 'tactic' ? Tactics.show() : Tactics.hide();
 }
 $('tabToday').onclick = () => tab('today');
 $('tabTactic').onclick = () => tab('tactic');
 $('tabVideo').onclick = () => tab('video');
+$('tabReview').onclick = () => tab('review');
 
 /* ---------- 날짜 선택 ---------- */
 function buildDays() {
@@ -697,6 +728,60 @@ $('save').onclick = async () => {
 
 /* ---------- 영상 ---------- */
 const ytId = u => { const m = u.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return m ? m[1] : ''; };
+/* ---------- 복기하기 (롤별 피드백) ---------- */
+let rNotes = [], rRole = 1, rPickRole = 1;
+async function loadReview() {
+  renderReview();
+  try { rNotes = await call('review_list'); renderReview(); }
+  catch (e) { fail(e, '불러오지 못했어요'); }
+}
+function renderReview() {
+  const tabsEl = $('rtabs'); tabsEl.textContent = '';
+  for (let r = 1; r <= 5; r++) {
+    const n = rNotes.filter(x => x.role === r).length;
+    const b = el('button', r === rRole ? 'on' : ''); b.type = 'button';
+    b.append(el('b', '', RN[r]), el('span', '', n ? String(n) : ''));
+    b.onclick = () => { rRole = r; rPickRole = r; renderReview(); };
+    tabsEl.append(b);
+  }
+  $('rTitle').textContent = RN[rRole] + ' 피드백';
+  const list = rNotes.filter(x => x.role === rRole);
+  $('rcount').textContent = list.length ? list.length + '개' : '';
+  const box = $('rlist'); box.textContent = '';
+  if (!list.length) box.append(el('div', 'empty', '아직 피드백이 없어요. 아래에서 등록해 보세요.'));
+  list.forEach(x => {
+    const row = el('div', 'rnote');
+    const meta = el('div', 'rmeta');
+    meta.append(el('b', '', x.author), el('span', '', new Date(x.created_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })));
+    if (x.author === me || isOwner()) {
+      const d = el('button', 'del', '삭제'); d.type = 'button';
+      d.onclick = async () => {
+        if (!confirm('이 피드백을 지울까요?')) return;
+        try { await call('review_delete', { p_id: x.id }); loadReview(); } catch (e) { fail(e, '삭제 실패'); }
+      };
+      meta.append(d);
+    }
+    row.append(meta, el('div', 'rbody', x.body));
+    box.append(row);
+  });
+  const pick = $('rpick'); pick.textContent = '';
+  for (let r = 1; r <= 5; r++) {
+    const b = el('button', r === rPickRole ? 'on' : '', r + ' ' + RN[r]); b.type = 'button';
+    b.onclick = () => { rPickRole = r; renderReview(); };
+    pick.append(b);
+  }
+}
+$('rSend').onclick = async () => {
+  const body = $('rBody').value.trim();
+  if (!body) return toast('내용을 적어주세요');
+  $('rSend').disabled = true;
+  try {
+    await call('review_add', { p_role: rPickRole, p_body: body });
+    $('rBody').value = ''; rRole = rPickRole; toast(RN[rPickRole] + '에게 피드백을 남겼어요');
+    loadReview();
+  } catch (e) { fail(e, '등록 실패'); }
+  finally { $('rSend').disabled = false; }
+};
 let videos = [], vFilter = 'all', playing = null;
 async function loadVideos() {
   $('ytSync').classList.toggle('hide', !isOwner());
