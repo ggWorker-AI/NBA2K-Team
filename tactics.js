@@ -42,16 +42,16 @@
       { c: '1번·2번 제자리로 → 수비 늦음', mv: { b1: [[160, 290], [112, 248]], b2: [[340, 290], [388, 248]] }, stuck: ['r1', 'r2'] },
       { c: '오픈된 2번에게 패스 → 3점', pass: 'b2', stuck: ['r1', 'r2'] }] },
 
-    { g: 'PP', n: 'PP', btn: '▲→●', tip: '컷 막으러 2번 수비가 도우면 → 코너', start: OFF, steps: [
-      { c: '▲ 3번 코너 → 골밑 컷', mv: { b3: [[420, 110], [300, 118], [262, 106]] } },
-      { c: '2번 수비가 컷 도우러 안으로', mv: { r2: [310, 150] } },
-      { c: '2번 빈 코너로', mv: { b2: 'RC' }, stuck: ['r2'] },
-      { c: '● 패스 → 코너 슛', pass: 'b2', stuck: ['r2'] }] },
-    { g: 'PP', n: '리버스PP', btn: '●→▲', tip: '컷 막으러 3번 수비가 도우면 → 윙', start: OFF, steps: [
-      { c: '● 2번 골밑 컷', mv: { b2: [[360, 190], [262, 108]] } },
-      { c: '3번 수비가 컷 도우러 안으로', mv: { r3: [320, 112] } },
-      { c: '3번 코너 → 윙으로', mv: { b3: [[460, 140], 'RW'] }, stuck: ['r3'] },
-      { c: '▲ 패스 → 슛', pass: 'b3', stuck: ['r3'] }] },
+    { g: 'PP', n: 'PP', btn: '▲→●', tip: '4번 컷 막으러 2번 수비가 도우면 → 2번이 4번 자리에서 3점',
+      start: { ...OFF, b4: 'RC', b3: 'LC' }, steps: [
+      { c: '▲ 4번 코너 → 골밑 컷', mv: { b4: [[440, 112], [380, 116]] } },
+      { c: '2번 수비가 4번 막으러 가는 순간 → 2번 4번 자리로', mv: { b4: [[300, 118], [262, 106]], b2: [[440, 160], 'RC'] } },
+      { c: '● 패스 → 코너 3점', pass: 'b2' }] },
+    { g: 'PP', n: '리버스PP', btn: '●→▲', tip: '2번 컷 막으러 상대 센터가 들어오면 → 4번 45에서 3점',
+      start: { ...OFF, b4: 'RC', b3: 'LC' }, steps: [
+      { c: '● 2번 골밑 컷', mv: { b2: [[380, 200], [340, 164]] } },
+      { c: '상대 센터가 같이 막으러 들어오는 순간 → 4번 45로', mv: { b2: [[300, 130], [262, 108]], b4: [[462, 140], 'RW'] } },
+      { c: '▲ 패스 → 3점', pass: 'b4' }] },
 
     { g: 'OFF Pick', n: '오프픽', btn: '', tip: '2번 수비를 픽에 걸기', start: OFF, steps: [
       { c: '5번 2번 수비에 픽', mv: { b5: [356, 206] }, scr: ['b5'] },
@@ -111,7 +111,7 @@
       { c: '2번 · 3번 교차하다가…', mv: { b1: [250, 320], b2: [250, 250], b3: [250, 230], r1: [240, 200], r2: [262, 180], r3: [320, 290], r4: [156, 296] } },
       { c: '카메라 돌 때 각자 코너 복귀', mv: { b2: 'LC', b3: 'RC', b4: [180, 330], b5: [320, 330], r5: [292, 296] }, stuck: ['r1', 'r2', 'r3', 'r4'] },
       { c: '코너로 패스', pass: 'b3', stuck: ['r1', 'r2', 'r3', 'r4'] }] }
-  ].map(p => ({ ...p, auto: true }));
+  ].map(p => ({ ...p, noDef: true }));
 
   /* ---------------- 수비 ---------------- */
   // 빨간 1번이 공 가진 핸들러, 빨간 5번이 픽
@@ -180,14 +180,13 @@
 
   /* ---------------- 짧은 정리 ---------------- */
   const NOTES = {
-    attack: [['💡 기억할 것', [
-      '픽 기다리는 여유! 길게 타는 것도 섞기',
-      '스텝백 버릇 ❌',
-      '패스할 곳 먼저 보고 → 전술',
-      '패스는 상대가 나한테 오려 할 때 (오고 나면 늦음)',
-      '코너에선 코너에서만 드리블 (45로 ❌)',
-      '반대쪽 코너로 패스 ❌',
-      '우리가 슛 쏘면 → 무조건 공격 리바운드'
+    attack: [['⚠️ 주의할 것', [
+      '픽을 기다리는 여유!!',
+      '픽을 길게 타는 것도 자주 섞어라!!',
+      '스텝백 자주 쓰는 버릇 고칠 것',
+      '패스할 곳 먼저 보고 전술',
+      '상대방 코너 매치업 움직임 확인',
+      '순간 판단보다 상황에 대한 유추 (그림 그릴 것)'
     ]], ['🎮 패스 버튼', ['● 일반 패스   ▲ 컷 부르기   ■ 바운스·스윙   L2 슬립']]],
     defense: [['🔒 락디 핵심', [
       '한쪽만 막고 반대로 유도',
@@ -238,12 +237,13 @@
   const guard = p => { const dx = RIM[0] - p[0], dy = RIM[1] - p[1], l = Math.hypot(dx, dy) || 1, d = Math.min(30, l * .5); return [p[0] + dx / l * d, p[1] + dy / l * d]; };
   function build(play) {
     const st = {}; let holder = play.start.ball;
-    for (const k in play.start) if (k !== 'ball') st[k] = P(play.start[k]);
+    for (const k in play.start) if (k !== 'ball' && !(play.noDef && k[0] === 'r')) st[k] = P(play.start[k]);
     const autoIds = [];
     if (play.auto) for (let i = 1; i <= 5; i++) if (st['b' + i] && !st['r' + i]) { st['r' + i] = guard(st['b' + i]); autoIds.push('r' + i); }
     const steps = play.steps.map(s => {
       const from = { ...st }, paths = {};
       for (const id in (s.mv || {})) {
+        if (play.noDef && id[0] === 'r') continue;
         const v = s.mv[id];
         const pts = (Array.isArray(v) && Array.isArray(v[0])) || (Array.isArray(v) && typeof v[0] === 'string') ? v.map(P) : [P(v)];
         paths[id] = [from[id], ...pts];
@@ -259,7 +259,7 @@
         if (dist(end, st[r]) < 3) return;
         paths[r] = [from[r], ...pts]; st[r] = end;
       });
-      const r = { ...s, from, paths, to: { ...st }, holder, dur: s.mv ? 1300 : 900 };
+      const r = { ...s, from, paths, to: { ...st }, holder, dur: Object.keys(paths).length ? 1300 : 900 };
       if (s.pass) holder = s.pass;
       return r;
     });
