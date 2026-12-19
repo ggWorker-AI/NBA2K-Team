@@ -448,12 +448,52 @@
       root.append(c);
     });
   }
+  /* ---------------- 전체보기 (한 화면에 모든 전술) ---------------- */
+  function overview(which) {
+    const list = which === 'attack' ? ATTACK : DEFENSE;
+    let v = document.getElementById('tallv');
+    if (!v) { v = el('div'); v.id = 'tallv'; document.body.append(v); }
+    v.textContent = ''; v.scrollTop = 0;
+    const close = () => { v.remove(); document.body.style.overflow = ''; };
+    document.body.style.overflow = 'hidden';
+    const head = el('div', 'ah');
+    head.append(el('b', '', which === 'attack' ? '⚔️ 공격 전술 전체' : '🛡️ 수비 전술 전체'));
+    const x = el('button', 'ax', '✕'); x.type = 'button'; x.setAttribute('aria-label', '닫기'); x.onclick = close;
+    head.append(x); v.append(head);
+    v.append(el('div', 'ahint', '전술을 누르면 움짤로 볼 수 있어요'));
+    const groups = [...new Set(list.map(p => p.g))];
+    groups.forEach(g => {
+      const box = el('div', 'ag');
+      box.append(el('div', 'agn', g));
+      if (g === 'Wrap') box.append(el('div', 'agt', '많이 써라!'));
+      list.filter(p => p.g === g).forEach((p, i) => {
+        const r = el('button', 'ar'); r.type = 'button';
+        const d = el('div', 'apd');
+        if (p.btn) d.append(el('div', 'apk', p.btn + ' 패스'));
+        d.append(el('div', 'apt', p.tip || p.steps.map(x => x.c).slice(0, 2).join(' → ')));
+        r.append(el('div', 'apn', p.n), d);
+        r.onclick = () => { side = which; group = g; idx = i; close(); render(); const c = document.querySelector('.tcard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+        box.append(r);
+      });
+      v.append(box);
+    });
+    NOTES[which].forEach(([title, items], k) => {
+      const n = el('div', 'an' + (k ? ' k' : ''));
+      n.append(el('div', 'anh', title));
+      const ul = el('ul'); items.forEach(t => ul.append(el('li', '', t))); n.append(ul);
+      v.append(n);
+    });
+  }
+
   window.Tactics = {
     show() {
       const seg = document.getElementById('tacticSeg');
       if (seg && !seg.dataset.ready) {
         seg.dataset.ready = '1';
-        seg.querySelectorAll('button').forEach(b => { b.onclick = () => { side = b.dataset.side; group = null; render(); }; });
+        seg.querySelectorAll('button').forEach(b => { b.onclick = e => {
+          if (e.target.closest('.tall')) return overview(b.dataset.side);
+          side = b.dataset.side; group = null; render();
+        }; });
       }
       render();
     },
