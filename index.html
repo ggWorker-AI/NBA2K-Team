@@ -75,6 +75,13 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .tag.참석{background:var(--ok)}.tag.미정{background:var(--maybe)}.tag.불참{background:var(--no)}
 .empty{color:var(--mute);font-size:14px;padding:6px 0}
 .vid{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.pro{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:#fff}
+.proh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.proh b{font-size:17px;color:var(--ink)}
+.ptag{background:var(--ink);color:#fff;font-size:12px;font-weight:700;border-radius:20px;padding:2px 9px}
+.pwhy{margin-top:8px;font-size:14px;line-height:1.55;color:#38445c}
+.plabel{margin-top:10px;font-weight:700;font-size:14px;color:var(--ink)}
+.plook{margin:4px 0 0;padding-left:22px;font-size:15px;font-weight:700;color:var(--ball);line-height:1.7}
+.pgo{display:block;margin-top:12px;text-align:center;background:#e00;color:#fff!important;font-weight:700;font-size:15px;text-decoration:none;border-radius:10px;padding:11px 0}
 .vid:first-of-type{border-top:0}
 .vid img,.vid .ph{width:112px;height:63px;border-radius:6px;object-fit:cover;background:var(--line);flex:0 0 auto}
 .vid .ph{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mute)}
@@ -791,20 +798,42 @@ function play(v, autoplay) {
   const yt = el('a', '', '유튜브에서 보기'); yt.href = v.url; yt.target = '_blank'; yt.rel = 'noopener noreferrer'; m.append(yt);
   document.querySelectorAll('#vlist .vid').forEach(r => r.classList.toggle('on', +r.dataset.id === v.id));
 }
+// 고수 유튜브 (구단주가 추천) — 추가는 아래 목록에
+const PROS = [
+  { name: '웅진코웨이', tag: '한국 4번 고수', url: 'https://www.youtube.com/@Woonginkoway',
+    why: '빡팀 상대론 턴오버 이끌어내기 힘들어요. 이 두 가지만 100% 따라 해도 2인자!',
+    look: ['어떤 상황에서 어떤 콜을 하는지', '수비 위치'] }
+];
+function renderPros() {
+  const box = $('vlist'); box.textContent = '';
+  PROS.forEach(p => {
+    const c = el('div', 'pro');
+    const h = el('div', 'proh'); h.append(el('b', '', p.name), el('span', 'ptag', p.tag)); c.append(h);
+    if (p.why) c.append(el('div', 'pwhy', p.why));
+    if (p.look && p.look.length) {
+      c.append(el('div', 'plabel', '👀 이것만 보기'));
+      const ol = el('ol', 'plook'); p.look.forEach(t => ol.append(el('li', '', t))); c.append(ol);
+    }
+    const a = el('a', 'pgo', '▶ 유튜브 채널 보기'); a.href = p.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    c.append(a); box.append(c);
+  });
+}
 function renderVideos() {
   const lives = videos.filter(isLive).length;
   $('vcount').textContent = videos.length ? videos.length + '개' : '';
   // 전체 / 라이브 / 팀원 영상 고르기
   const fb = $('vfilter'); fb.textContent = '';
-  if (lives && lives < videos.length) {
+  {
     const chips = el('div', 'chips');
-    [['all', '전체', videos.length], ['live', '🔴 라이브', lives], ['team', '팀원 영상', videos.length - lives]].forEach(([k, label, n]) => {
+    [['all', '전체', videos.length], ['live', '🔴 라이브', lives], ['team', '팀원 영상', videos.length - lives], ['pro', '🏆 고수', PROS.length]].forEach(([k, label, n]) => {
+      if (!n && k !== 'all' && k !== 'pro') return;
       const b = el('button', k === vFilter ? 'on' : '', label); b.type = 'button'; b.append(el('span', 'n', String(n)));
       b.onclick = () => { vFilter = k; renderVideos(); };
       chips.append(b);
     });
     fb.append(chips);
-  } else vFilter = 'all';
+  }
+  if (vFilter === 'pro') return renderPros();
   const list = videos.filter(v => vFilter === 'all' || (vFilter === 'live') === isLive(v));
   const box = $('vlist'); box.textContent = '';
   if (!list.length) box.append(el('div', 'empty', '아직 공유된 영상이 없어요. 첫 영상을 올려보세요.'));
