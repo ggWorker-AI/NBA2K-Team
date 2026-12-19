@@ -99,6 +99,23 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .raddp{display:block;text-align:center;border:1px dashed var(--line);border-radius:8px;padding:10px;margin-bottom:10px;font:700 14px "Noto Sans KR",sans-serif;color:var(--ink);background:#fff}
 .raddp small{font-weight:400;color:var(--mute)}
 .rimgs img.ld{background:#e8ebf0}
+.rclipf{border:1px dashed var(--line);border-radius:8px;padding:10px;margin-bottom:10px;background:#fff}
+.rcl1{font:700 14px "Noto Sans KR",sans-serif;color:var(--ink);margin-bottom:8px}.rcl1 small{font-weight:400;color:var(--mute);font-size:12px}
+.rclipf input{width:100%;font:15px "Noto Sans KR",sans-serif;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:#fff;color:var(--ink)}
+.rcl2{display:flex;gap:6px;align-items:center;margin-top:6px}
+.rcl2 #rClipAt{width:96px;flex:none}
+.rdur{display:flex;gap:4px;flex:1}
+.rdur button{flex:1;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 0;font:700 12px "Noto Sans KR",sans-serif;color:var(--ink)}
+.rdur button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+#rClipAdd{flex:none;border:0;background:var(--ball);color:#fff;border-radius:8px;padding:9px 14px;font:700 14px "Noto Sans KR",sans-serif}
+.rphotos .clipb::after,.rimgs .clip::after{content:attr(data-badge);position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.72);color:#fff;font:700 10px sans-serif;padding:2px 5px;border-radius:4px;pointer-events:none;white-space:nowrap}
+.rphotos .clipb::after{font-size:9px;padding:1px 3px;left:2px;bottom:2px}
+.rimgs .clip{position:relative;aspect-ratio:3/2;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:#111 center/cover no-repeat;cursor:pointer}
+.rimgs .clip iframe{position:absolute;left:50%;top:0;width:119%;height:100%;transform:translateX(-50%);border:0;pointer-events:none}
+.rimgs .clip .tapz{position:absolute;inset:0;z-index:2}
+#lbox .lclip{width:100vw;max-height:100vh;aspect-ratio:16/9;position:relative;display:none}
+#lbox .lclip iframe{width:100%;height:100%;border:0;pointer-events:none}
+#lbox .lsnd{position:absolute;top:12px;left:14px;color:#fff;background:rgba(255,255,255,.15);border:0;border-radius:999px;padding:8px 14px;font:700 14px "Noto Sans KR",sans-serif;display:none;z-index:2}
 #lbox{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.94);display:none;align-items:center;justify-content:center}
 #lbox.on{display:flex}
 #lbox img{max-width:100vw;max-height:100vh;object-fit:contain}
@@ -434,6 +451,11 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
       <textarea id="rBody" maxlength="1000" placeholder="존중하는 말투로, 솔직하게 😊"></textarea>
       <div class="rphotos" id="rphotos"></div>
       <label class="raddp">📷 사진·움짤 추가 <small>(최대 6장, GIF는 3MB까지)</small><input type="file" id="rFile" accept="image/*" multiple hidden></label>
+      <div class="rclipf">
+        <div class="rcl1">🎬 유튜브 구간 움짤 <small>링크의 시작 시간부터 소리 없이 반복</small></div>
+        <input id="rClipUrl" type="url" inputmode="url" placeholder="유튜브 링크 붙여넣기">
+        <div class="rcl2"><input id="rClipAt" inputmode="numeric" placeholder="시작 (예 1:23)"><div class="rdur" id="rdur"></div><button type="button" id="rClipAdd">추가</button></div>
+      </div>
       <button type="button" class="primary" id="rSend">등록하기</button>
     </div>
   </section>
@@ -789,7 +811,7 @@ $('save').onclick = async () => {
 };
 
 /* ---------- 영상 ---------- */
-const ytId = u => { const m = u.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return m ? m[1] : ''; };
+const ytId = u => { const m = u.match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/); return m ? m[1] : ''; };
 /* ---------- 복기하기 (롤별 → 사람별 피드백) ---------- */
 let rNotes = [], rRole = 1, rPerson = '', rPickRole = 1, rPickWho = '';
 async function loadReview() {
@@ -860,9 +882,10 @@ function renderReview() {
     const pics = [];
     (x.images || []).filter(u => /^img\/[\w\/.-]+$/.test(u)).forEach(u => { const im = document.createElement('img'); im.src = u; im.loading = 'lazy'; pics.push(im); });
     (x.photos || []).forEach(pid => { const im = document.createElement('img'); im.className = 'ld'; loadPhoto(pid, im); pics.push(im); });
+    (x.clips || []).filter(c => /^[\w-]{11}$/.test(c.v)).forEach(c => pics.push(clipTile(c)));
     if (pics.length) {
       const g = el('div', 'rimgs');
-      pics.forEach((im, i) => { im.alt = ''; im.onclick = () => openLbox(pics, i); g.append(im); });
+      pics.forEach((im, i) => { im.alt = ''; im.onclick = () => openLbox(pics, i); g.append(im); if (im.classList.contains('clip')) clipObs().observe(im); });
       row.append(g);
     }
     box.append(row);
@@ -924,6 +947,12 @@ function drawPhotos() {
     const x = el('button', '', '✕'); x.type = 'button'; x.onclick = () => { rPhotos.splice(i, 1); drawPhotos(); };
     w.append(im, x); box.append(w);
   });
+  rClips.forEach((c, i) => {
+    const w = el('div', 'clipb'), im = document.createElement('img'); w.dataset.badge = '🔁 ' + mmss(c.s) + ' · ' + c.d + '초';
+    im.src = 'https://i.ytimg.com/vi/' + c.v + '/mqdefault.jpg'; im.alt = '';
+    const x = el('button', '', '✕'); x.type = 'button'; x.onclick = () => { rClips.splice(i, 1); drawPhotos(); };
+    w.append(im, x); box.append(w);
+  });
 }
 $('rFile').onchange = async e => {
   const files = [...e.target.files]; e.target.value = '';
@@ -936,16 +965,91 @@ $('rFile').onchange = async e => {
   }
   drawPhotos();
 };
+// ---------- 유튜브 구간 움짤 ----------
+const mmss = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+function parseAt(t) {
+  t = String(t || '').trim(); if (!t) return null;
+  if (/^\d+$/.test(t)) return +t;
+  let m = t.match(/^(?:(\d+):)?(\d+):(\d{1,2})$/); if (m) return (+m[1] || 0) * 3600 + (+m[2]) * 60 + (+m[3]);
+  m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/); if (m && (m[1] || m[2] || m[3])) return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+  return null;
+}
+function clipTile(c) {
+  const t = el('div', 'clip'); t.dataset.v = c.v; t.dataset.s = c.s; t.dataset.d = c.d;
+  t.dataset.badge = '🔁 ' + mmss(+c.s) + ' · ' + c.d + '초';
+  t.style.backgroundImage = 'url(https://i.ytimg.com/vi/' + c.v + '/mqdefault.jpg)';
+  t.append(el('div', 'tapz'));
+  return t;
+}
+function mountClip(host, opt) {
+  const v = host.dataset.v, s = +host.dataset.s, d = +host.dataset.d;
+  const slot = el('div'); host.prepend(slot);
+  const st = { yp: null, timer: 0, dead: false };
+  st.destroy = () => { st.dead = true; clearInterval(st.timer); try { st.yp && st.yp.destroy(); } catch (_) {} host.querySelectorAll('iframe').forEach(f => f.remove()); slot.remove(); };
+  loadYtApi().then(() => {
+    if (st.dead || !host.isConnected) return;
+    st.yp = new YT.Player(slot, { videoId: v, playerVars: { autoplay: 1, mute: 1, controls: 0, playsinline: 1, start: s, end: s + d, rel: 0, disablekb: 1, fs: 0, iv_load_policy: 3, modestbranding: 1 },
+      events: {
+        onReady: e => { if (!(opt && opt.sound)) e.target.mute(); e.target.playVideo(); },
+        onStateChange: e => { if (e.data === YT.PlayerState.ENDED) { e.target.seekTo(s, true); e.target.playVideo(); } }
+      } });
+    st.timer = setInterval(() => {
+      if (!host.isConnected) return st.destroy();
+      try { const t = st.yp.getCurrentTime && st.yp.getCurrentTime(); if (t && (t >= s + d - 0.15 || t < s - 1)) st.yp.seekTo(s, true); } catch (_) {}
+    }, 250);
+  });
+  return st;
+}
+let _clipObs;
+function clipObs() {
+  if (!_clipObs) _clipObs = new IntersectionObserver(es => es.forEach(e => {
+    const h = e.target;
+    if (e.isIntersecting && !h._clip) h._clip = mountClip(h);
+    else if (!e.isIntersecting && h._clip) { h._clip.destroy(); h._clip = null; }
+  }), { threshold: 0.4 });
+  return _clipObs;
+}
+let rClips = [], rDur = 10;
+function drawDur() {
+  const b = $('rdur'); b.textContent = '';
+  [5, 10, 15].forEach(n => { const x = el('button', n === rDur ? 'on' : '', n + '초'); x.type = 'button'; x.onclick = () => { rDur = n; drawDur(); }; b.append(x); });
+}
+drawDur();
+$('rClipAdd').onclick = () => {
+  const u = $('rClipUrl').value.trim(), v = ytId(u);
+  if (!v) return toast('유튜브 링크를 붙여넣어 주세요');
+  if (rClips.length >= 6) return toast('영상 구간은 6개까지예요');
+  let s = parseAt($('rClipAt').value);
+  if ($('rClipAt').value.trim() && s == null) return toast('시작 시간은 1:23 처럼 적어주세요');
+  if (s == null) { const m = u.match(/[?&#](?:t|start)=([\dhms]+)/); s = m ? parseAt(m[1]) : null; }
+  if (s == null) return toast('시작 시간을 적어주세요 (예 1:23)', 3000);
+  rClips.push({ v, s, d: rDur }); $('rClipUrl').value = ''; $('rClipAt').value = '';
+  drawPhotos();
+};
 function openLbox(list, i) {
   let lb = $('lbox');
   if (!lb) {
     lb = el('div', ''); lb.id = 'lbox';
-    lb.innerHTML = '<img alt=""><button class="lp" type="button" aria-label="이전"></button><button class="lq" type="button" aria-label="다음"></button><button class="lx" type="button" aria-label="닫기">✕</button><div class="ln"></div>';
+    lb.innerHTML = '<img alt=""><div class="lclip"></div><button class="lsnd" type="button">🔇 소리 켜기</button><button class="lp" type="button" aria-label="이전"></button><button class="lq" type="button" aria-label="다음"></button><button class="lx" type="button" aria-label="닫기">✕</button><div class="ln"></div>';
     document.body.append(lb);
-    lb.querySelector('.lx').onclick = () => lb.classList.remove('on');
-    lb.onclick = e => { if (e.target === lb) lb.classList.remove('on'); };
+    lb.close = () => { lb.classList.remove('on'); if (lb._clip) { lb._clip.destroy(); lb._clip = null; } };
+    lb.querySelector('.lx').onclick = () => lb.close();
+    lb.onclick = e => { if (e.target === lb) lb.close(); };
+    lb.querySelector('.lsnd').onclick = () => {
+      const yp = lb._clip && lb._clip.yp; if (!yp || !yp.isMuted) return;
+      const b = lb.querySelector('.lsnd');
+      if (yp.isMuted()) { yp.unMute(); yp.setVolume(100); b.textContent = '🔊 소리 끄기'; } else { yp.mute(); b.textContent = '🔇 소리 켜기'; }
+    };
   }
-  const show = () => { lb.querySelector('img').src = list[i].src; lb.querySelector('.ln').textContent = (i + 1) + ' / ' + list.length; };
+  const show = () => {
+    const it = list[i], im = lb.querySelector('img'), lc = lb.querySelector('.lclip'), sb = lb.querySelector('.lsnd');
+    if (lb._clip) { lb._clip.destroy(); lb._clip = null; }
+    if (it.dataset && it.dataset.v) {
+      im.style.display = 'none'; lc.style.display = 'block'; sb.style.display = 'block'; sb.textContent = '🔇 소리 켜기';
+      Object.assign(lc.dataset, { v: it.dataset.v, s: it.dataset.s, d: it.dataset.d });
+      lb._clip = mountClip(lc);
+    } else { im.style.display = ''; lc.style.display = 'none'; sb.style.display = 'none'; im.src = it.src; }
+    lb.querySelector('.ln').textContent = (i + 1) + ' / ' + list.length; };
   lb.querySelector('.lp').onclick = () => { i = (i - 1 + list.length) % list.length; show(); };
   lb.querySelector('.lq').onclick = () => { i = (i + 1) % list.length; show(); };
   show(); lb.classList.add('on');
@@ -953,17 +1057,19 @@ function openLbox(list, i) {
 $('rSend').onclick = async () => {
   const body = $('rBody').value.trim();
   if (!rPickWho) return toast('누구에게 줄 피드백인지 골라주세요');
-  if (!body && !rPhotos.length) return toast('내용을 적거나 사진을 올려주세요');
+  if (!body && !rPhotos.length && !rClips.length) return toast('내용을 적거나 사진·영상을 올려주세요');
+  if ($('rClipUrl').value.trim()) return toast('유튜브 링크를 넣었으면 "추가"를 먼저 눌러주세요', 3000);
   $('rSend').disabled = true;
   try {
-    const nid = await call('review_add', { p_role: rPickRole, p_body: body || '📷 사진', p_target: rPickWho });
+    const nid = await call('review_add', { p_role: rPickRole, p_body: body || (rPhotos.length ? '📷 사진' : '🎬 영상'), p_target: rPickWho });
     let bad = 0;
+    for (const c of rClips) { try { await call('review_clip_add', { p_note: nid, p_video: c.v, p_start: c.s, p_dur: c.d }); } catch (e) { bad++; } }
     for (let i = 0; i < rPhotos.length; i++) {
       $('rSend').textContent = '사진 올리는 중 ' + (i + 1) + '/' + rPhotos.length;
       try { await call('review_photo_add', { p_note: nid, p_data: rPhotos[i] }); } catch (e) { bad++; }
     }
-    if (bad) toast('사진 ' + bad + '장은 못 올렸어요 (용량이 크면 줄여서 다시)', 4000);
-    $('rBody').value = ''; rPhotos = []; drawPhotos(); rRole = rPickRole; rPerson = rPickWho;
+    if (bad) toast('사진·영상 ' + bad + '개는 못 올렸어요', 4000);
+    $('rBody').value = ''; rPhotos = []; rClips = []; drawPhotos(); rRole = rPickRole; rPerson = rPickWho;
     if (!bad) toast(rPickWho + '님(' + RN[rPickRole] + ')에게 피드백을 남겼어요');
     loadReview();
   } catch (e) { fail(e, '등록 실패'); }
