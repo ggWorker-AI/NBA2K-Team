@@ -24,6 +24,7 @@
   7. `07_review.sql` — 복기하기: 롤(1~5)별 피드백 review_notes. 로그인한 팀원만 RPC로 읽기·쓰기, 삭제는 쓴 사람 또는 구단주 (실행됨)
   8. `08_review_target.sql` — 복기 피드백에 받을 사람(target) 추가, 구단주가 준 첫 피드백 넣기 (실행됨)
   9. `09_review_images.sql` — 복기 피드백에 사진(images, 저장소 `img/review/` 경로) 붙이기, 호두님 인사이드 플레이 캡처 9장 → 5번 호신님 (실행됨)
+  10. `10_review_photos.sql` — 팀원이 복기 피드백에 사진 최대 6장 직접 올리기 (앱에서 1280px JPEG로 줄여 review_photos에 저장, 로그인한 팀원만 review_photo RPC로 보기, 피드백 지우면 같이 지워짐) (실행됨)
 
 ## 주의
 
