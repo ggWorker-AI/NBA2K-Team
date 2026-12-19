@@ -80,6 +80,8 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .rtabs button b{font-size:16px}.rtabs button span{font-size:11px;min-height:14px}
 .rtabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .rnote{border-top:1px solid var(--line);padding:10px 0}
+.rnote.star{background:rgba(255,200,40,.10);border-left:3px solid #ffc828;padding-left:9px;border-radius:0 8px 8px 0}
+.rnote.star .rbody{font-weight:600}
 .rmeta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}.rmeta b{color:var(--ink);font-size:14px}
 .rmeta .del{margin-left:auto;background:none;border:0;color:var(--no);font-size:12px;padding:0}
 .rbody{margin-top:4px;font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word;color:#222c40}
@@ -801,7 +803,7 @@ function renderReview() {
   const box = $('rlist'); box.textContent = '';
   if (!list.length) box.append(el('div', 'empty', '아직 피드백이 없어요. 아래에서 등록해 보세요.'));
   list.forEach(x => {
-    const row = el('div', 'rnote');
+    const row = el('div', 'rnote' + (x.body.startsWith('★') ? ' star' : ''));
     const meta = el('div', 'rmeta');
     if (x.target) meta.append(el('span', 'rto', '→ ' + x.target));
     meta.append(el('span', '', x.author + ' · ' + new Date(x.created_at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' })));
