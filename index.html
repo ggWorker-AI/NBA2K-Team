@@ -820,10 +820,13 @@ async function loadReview() {
   catch (e) { fail(e, '불러오지 못했어요'); }
 }
 // 그 롤 사람들: 명단에서 그 롤인 사람 + 그 롤로 피드백 받은 사람
+// 롤별 첫 번째 사람 (주 포지션)
+const RMAIN = { 1: 'ggWorker', 2: 'Grracias', 3: 'jin_0857', 4: 'JustGodori', 5: 'HO-SHIN' };
+const mainFirst = (role, names) => names.includes(RMAIN[role]) ? [RMAIN[role], ...names.filter(n => n !== RMAIN[role])] : names;
 function rPeople(role) {
-  const names = roster.filter(m => (m.roles || []).includes(role)).map(m => m.name);
+  const names = roster.filter(m => (m.roles || []).includes(role) || m.name === RMAIN[role]).map(m => m.name);
   rNotes.filter(x => x.role === role && x.target).forEach(x => { if (!names.includes(x.target)) names.push(x.target); });
-  return names;
+  return mainFirst(role, names);
 }
 function renderReview() {
   const tabsEl = $('rtabs'); tabsEl.textContent = '';
@@ -838,8 +841,9 @@ function renderReview() {
   const roleNotes = rNotes.filter(x => x.role === rRole);
   const pp = $('rpeople'); pp.textContent = '';
   const people = rPeople(rRole);
-  if (rPerson && !people.includes(rPerson)) rPerson = '';
-  [['', '전체', roleNotes.length], ...people.map(nm => [nm, nm, roleNotes.filter(x => x.target === nm).length])].forEach(([k, label, n]) => {
+  if (!people.includes(rPerson)) rPerson = people[0] || '';
+  if (!rPickWho && rPickRole === rRole) rPickWho = rPerson;
+  people.map(nm => [nm, nm, roleNotes.filter(x => x.target === nm).length]).forEach(([k, label, n]) => {
     const b = el('button', k === rPerson ? 'on' : '', label); b.type = 'button';
     if (n) b.append(el('span', 'n', String(n)));
     b.onclick = () => { rPerson = k; if (k) rPickWho = k; renderReview(); };
@@ -898,7 +902,7 @@ function renderReview() {
     pick.append(b);
   }
   const wp = $('rwho'); wp.textContent = '';
-  const mine = roster.filter(m => (m.roles || []).includes(rPickRole)).map(m => m.name);
+  const mine = mainFirst(rPickRole, roster.filter(m => (m.roles || []).includes(rPickRole) || m.name === RMAIN[rPickRole]).map(m => m.name));
   const others = roster.map(m => m.name).filter(nm => !mine.includes(nm));
   [...mine, ...others].forEach(nm => {
     const b = el('button', (nm === rPickWho ? 'on' : '') + (mine.includes(nm) ? '' : ' dim'), nm); b.type = 'button';
