@@ -158,88 +158,45 @@
   // 빨간 1번이 공 가진 핸들러, 빨간 5번이 픽
   const D0 = { r1: [462, 300], r5: [430, 236], r4: [476, 40], r3: [24, 40], r2: [50, 300], ball: 'r1' };
   const DEFENSE = [
-    { g: '로테이션', n: '리버스', tip: '롤 → 우리 5번 블록 · 빈 코너 3번 · 핸들러 4번',
+    { g: '리버스', n: '리버스', tip: '롤 → 우리 5번 블록 · 빈 코너 3번 · 핸들러 4번',
       start: { ...D0, b5: [444, 62], b3: [404, 222], b4: [408, 300], b1: [76, 62], b2: [104, 252] }, steps: [
       { c: '상대 5번 픽 · 4번이 작전 콜', mv: { r5: [424, 276] }, scr: ['r5'], say: ['b4', '리버스!'] },
       { c: '상대 5번 골밑 롤 → 우리 5번 블록', mv: { r5: [[380, 220], [278, 128]], b5: [[400, 96], [292, 112]], r1: [[430, 280], [396, 262]] } },
       { c: '빈 코너는 3번 · 핸들러는 4번', mv: { b3: [446, 72], b4: [372, 248] } }] },
-    { g: '로테이션', n: '트라이앵글', tip: '롤 → 우리 5번 블록 · 빈 코너 4번 · 핸들러 3번',
+    { g: '트라이앵글', n: '트라이앵글', tip: '롤 → 우리 5번 블록 · 빈 코너 4번 · 핸들러 3번',
       start: { ...D0, b5: [444, 62], b4: [404, 222], b3: [408, 300], b1: [76, 62], b2: [104, 252] }, steps: [
       { c: '상대 5번 픽 · 4번이 작전 콜', mv: { r5: [424, 276] }, scr: ['r5'], say: ['b4', '트라이앵글!'] },
       { c: '상대 5번 골밑 롤 → 우리 5번 블록', mv: { r5: [[380, 220], [278, 128]], b5: [[400, 96], [292, 112]], r1: [[430, 280], [396, 262]] } },
       { c: '빈 코너는 4번 · 핸들러는 3번', mv: { b4: [446, 72], b3: [372, 248] } }] },
-    { g: '로테이션', n: '킹스', tip: '롤 → 우리 5번 블록 · 3번 핸들러 · 4번 2번쪽 · 2번 코너',
+    { g: '킹스', n: '킹스', tip: '롤 → 우리 5번 블록 · 3번 핸들러 · 4번 2번쪽 · 2번 코너',
       start: { r1: [446, 330], r5: [404, 262], r4: [476, 40], r3: [24, 40], r2: [50, 296], ball: 'r1', b5: [66, 60], b1: [444, 62], b2: [110, 250], b3: [410, 230], b4: [344, 322] }, steps: [
       { c: '상대 5번 픽 · 4번이 작전 콜', mv: { r5: [424, 304] }, scr: ['r5'], say: ['b4', '킹스!'] },
       { c: '상대 5번 골밑 롤 → 우리 5번 블록', mv: { r5: [[370, 230], [274, 128]], b5: [[150, 90], [246, 112]] } },
       { c: '3번 핸들러 · 4번 더블팀 척', mv: { b3: [420, 296], b4: [396, 318] } },
       { c: '4번 → 2번 자리 · 2번 → 빈 코너', mv: { b4: [[300, 320], [112, 282]], b2: [70, 82] } }] },
-    { g: '로테이션', n: '리버스 스택', tip: '롤 → 우리 5번 블록 · 4번 핸들러 · 3번 2번쪽 · 2번 코너',
+    { g: '리버스 스택', n: '리버스 스택', tip: '롤 → 우리 5번 블록 · 4번 핸들러 · 3번 2번쪽 · 2번 코너',
       start: { r1: [446, 330], r5: [404, 262], r4: [476, 40], r3: [24, 40], r2: [50, 296], ball: 'r1', b5: [66, 60], b1: [444, 62], b2: [110, 250], b4: [410, 230], b3: [344, 322] }, steps: [
       { c: '상대 5번 픽 · 4번이 작전 콜', mv: { r5: [424, 304] }, scr: ['r5'], say: ['b4', '리버스 스택!'] },
       { c: '상대 5번 골밑 롤 → 우리 5번 블록', mv: { r5: [[370, 230], [274, 128]], b5: [[150, 90], [246, 112]] } },
       { c: '4번 핸들러 붙기', mv: { b4: [420, 296] } },
       { c: '3번 → 2번 자리 · 2번 → 빈 코너', mv: { b3: [[300, 330], [112, 282]], b2: [70, 82] } }] },
-    { g: '로테이션', n: '펀치', tip: '2번·4번이 막고 있을 때',
+    { g: '펀치', n: '펀치', tip: '2번·4번이 막고 있을 때',
       start: { r1: [440, 330], r5: [400, 300], r4: [476, 40], r3: [24, 40], r2: [44, 280], ball: 'r1', b2: [400, 262], b4: [330, 280], b3: [120, 210], b5: [60, 60], b1: [440, 64] }, steps: [
       { c: '4번 "펀치!" 콜', say: ['b4', '펀치!'] },
       { c: '반대 45 3번 → 골밑', mv: { b3: [[160, 170], [240, 110]] } },
       { c: '4번 → 반대 45 채우기', mv: { b4: [[230, 300], [100, 272]] } },
       { c: '5번 가는 척 → 패스 끊기', mv: { b5: [[140, 110], [80, 80]] } }] },
-    { g: '로테이션', n: '하이퍼', tip: '샷클락 얼마 없을 때 / 상대 5번 골밑에 박혔을 때',
+    { g: '하이퍼', n: '하이퍼', tip: '샷클락 얼마 없을 때 / 상대 5번 골밑에 박혔을 때',
       start: { r1: [440, 360], r5: [262, 130], r4: [476, 40], r3: [24, 40], r2: [54, 300], ball: 'r1', b4: [236, 112], b5: [70, 54], b1: [440, 64], b2: [104, 250], b3: [420, 330] }, steps: [
       { c: '상대 5번 골밑에 박힘 · 4번이 작전 콜', mv: { r5: [262, 120] }, say: ['b4', '하이퍼!'] },
       { c: '우리 5번 ↔ 4번 자리 바꾸기', mv: { b5: [[150, 70], [236, 104]], b4: [[150, 112], [60, 100]] } },
-      { c: '수비 리바운드 확률 UP' }] },
-
-    { g: '픽 대응', n: '① 투맨 따라붙기', tip: '픽이 약할 때 · 콜 미리 하지 말고 끝까지 따라붙기',
-      start: { r1: [250, 330], r5: [190, 230], b3: [250, 300], b4: [200, 205], r2: 'LW', r3: 'RW', r4: 'LC', ball: 'r1' }, steps: [
-      { c: '상대 픽', mv: { r5: [282, 300] }, scr: ['r5'] },
-      { c: '핸들러 픽 타기', mv: { r1: [[300, 330], [360, 280]] } },
-      { c: '3번 픽 위로 넘어 붙기', mv: { b3: [[272, 268], [340, 262]], b4: [262, 270] } }] },
-    { g: '픽 대응', n: '② 4번 따라가기 요청', tip: '하드픽일 때 · "따라가 주세요"',
-      start: { r1: [250, 330], r5: [190, 230], b3: [250, 300], b4: [200, 205], r2: 'LW', r3: 'RW', r4: 'LC', ball: 'r1' }, steps: [
-      { c: '하드픽!', mv: { r5: [282, 300] }, scr: ['r5'] },
-      { c: '4번이 핸들러 따라가 줌', mv: { r1: [[300, 330], [350, 290]], b4: [[300, 290], [338, 266]] } },
-      { c: '3번 돌아와서 다시 붙기 → 4번 복귀', mv: { b3: [[300, 266], [352, 262]], b4: [[300, 260], [282, 250]] } }] },
-    { g: '픽 대응', n: '③ 스위치', tip: '픽이 너무 세고 상대도 빠를 때',
-      start: { r1: [250, 330], r5: [190, 230], b3: [250, 300], b4: [200, 205], r2: 'LW', r3: 'RW', r4: 'LC', ball: 'r1' }, steps: [
-      { c: '상대 픽', mv: { r5: [282, 300] }, scr: ['r5'] },
-      { c: '"스위치!" 4번이 핸들러', mv: { r1: [[300, 330], [350, 290]], b4: [338, 268] } },
-      { c: '3번 언더로 → 스크리너 롤 막기', mv: { r5: [[270, 240], [255, 160]], b3: [[262, 250], [248, 148]] } }] },
-    { g: '픽 대응', n: '④ 5OUT 로테이션', tip: '5아웃 · 너무 빠른 상대일 때',
-      start: { r1: [250, 330], b1: [250, 300], r2: 'LW', r3: 'RW', r4: 'LC', r5: 'RC', b2: [110, 220], b3: [390, 220], b4: [70, 70], b5: [430, 70], ball: 'r1' }, steps: [
-      { c: '핸들러 돌파', mv: { r1: [[290, 260], [300, 160]] } },
-      { c: '가까운 5번이 막고, 나머지 한 칸씩', mv: { b5: [292, 130], b3: [440, 110], b1: [380, 226] } }] },
-
-    { g: '2-3 존', n: '2-3 존 깨기', tip: '공방에선 비추 · 연습 필요',
-      start: { b1: [180, 260], b2: [320, 260], b3: [110, 120], b5: [250, 110], b4: [390, 120], r1: [250, 340], r2: 'LW', r3: 'RW', r4: 'LC', r5: 'RC', ball: 'r1' }, steps: [
-      { c: '핸들러가 한쪽으로 파고들기', mv: { r1: [[300, 290], [360, 200]] } },
-      { c: '중앙 수비가 끌려옴', mv: { b5: [320, 160], b4: [400, 160] } },
-      { c: '반대로 패스 → 오픈', pass: 'r4' }] }
+      { c: '수비 리바운드 확률 UP' }] }
   ];
 
-  /* ---------------- 짧은 정리 ---------------- */
-  const NOTES = {
-    attack: [['⚠️ 주의할 것', [
-      '픽을 기다리는 여유!!',
-      '픽을 길게 타는 것도 자주 섞어라!!',
-      '스텝백 자주 쓰는 버릇 고칠 것',
-      '패스할 곳 먼저 보고 전술',
-      '상대방 코너 매치업 움직임 확인',
-      '순간 판단보다 상황에 대한 유추 (그림 그릴 것)'
-    ]], ['🎮 패스 버튼', ['● 일반 패스   ▲ 컷 부르기   ■ 바운스·스윙   L2 슬립']]],
-    defense: [['🔒 락디 핵심', [
-      '한쪽만 막고 반대로 유도',
-      '픽 지날 때 L2·R2 ❌ · L스틱 미세하게',
-      '오프볼: 무조건 골대와 상대 사이',
-      '림프콜이면 블록 ❌ → 3점만 막기 (45로 빠지기)',
-      '하드픽 → 바로 "스위치" 콜',
-      '넓은 탑 위주로 막기',
-      '맨투로 막았으면 한 번 더 맨투',
-      '인바운드: 자기 자리 맨투 (없으면 찾아가기)'
-    ]]]
-  };
+  /* ---------------- 주의사항 (Supabase tactic_notes, 구단주가 편집) ---------------- */
+  let NOTE_ROWS = [];
+  let noteOpts = { canEdit: false, save: null };
+  const notesOf = which => NOTE_ROWS.filter(r => r.side === which).sort((a, b) => a.ord - b.ord);
 
   /* ---------------- 그리기 ---------------- */
   const svg = (tag, a, parent) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (parent) parent.appendChild(e); return e; };
@@ -438,15 +395,43 @@
       [...stepsEl.children].forEach((li, k) => li.classList.toggle('on', k === i));
     });
 
-    // 3) 짧은 정리
-    NOTES[side].forEach(([title, items]) => {
-      const c = el('div', 'card tnote');
-      c.append(el('h2', '', title));
-      const ul = el('ul');
-      items.forEach(t => ul.append(el('li', '', t)));
-      c.append(ul);
-      root.append(c);
-    });
+    // 3) 주의사항
+    notesOf(side).forEach(n => root.append(noteCard(n)));
+  }
+  function noteCard(n) {
+    const c = el('div', 'card tnote');
+    c.append(el('h2', '', n.title));
+    const ul = el('ul');
+    if (!n.lines.length) ul.append(el('li', 'tempty', '아직 없어요'));
+    n.lines.forEach(t => ul.append(el('li', '', t)));
+    c.append(ul);
+    if (noteOpts.canEdit) {
+      const bar = el('div', 'tnbar');
+      const save = async (lines, btn) => {
+        btn.disabled = true;
+        try { await noteOpts.save(n.id, lines); n.lines = lines.map(x => x.trim()).filter(Boolean); render(); }
+        catch (e) { btn.disabled = false; }
+      };
+      const ed = el('button', '', '편집'), add = el('button', '', '+ 추가'); ed.type = add.type = 'button';
+      ed.onclick = () => {
+        const f = el('div', 'tnform'), ta = el('textarea'); ta.value = n.lines.join('\n'); ta.rows = Math.max(4, n.lines.length + 1);
+        const hint = el('div', 'tnhint', '한 줄에 하나씩 · 줄을 지우면 빠져요');
+        const ok = el('button', 'primary', '저장'), no = el('button', 'ghost', '취소'); ok.type = no.type = 'button';
+        no.onclick = () => render(); ok.onclick = () => save(ta.value.split('\n'), ok);
+        const bt = el('div', 'tnbtns'); bt.append(no, ok); f.append(ta, hint, bt);
+        ul.replaceWith(f); bar.remove(); ta.focus();
+      };
+      add.onclick = () => {
+        const f = el('div', 'tnform'), inp = el('input'); inp.maxLength = 200; inp.placeholder = '추가할 내용';
+        const ok = el('button', 'primary', '추가'), no = el('button', 'ghost', '취소'); ok.type = no.type = 'button';
+        no.onclick = () => render(); ok.onclick = () => { if (inp.value.trim()) save([...n.lines, inp.value], ok); };
+        inp.onkeydown = e => { if (e.key === 'Enter') ok.click(); };
+        const bt = el('div', 'tnbtns'); bt.append(no, ok); f.append(inp, bt);
+        bar.replaceWith(f); inp.focus();
+      };
+      bar.append(ed, add); c.append(bar);
+    }
+    return c;
   }
   /* ---------------- 전체보기: 스크롤 없이 가로 화면 한 장에 ---------------- */
   // 전체보기용 한 줄 (구단주 시트처럼 짧게)
@@ -459,9 +444,7 @@
     '일자': '중앙으로', '크로스': '2번과 3번이 교차로', '크로스백': '교차하다 각자 코너 복귀',
     '속공 패스백': '5번 → 2번 → 3번 → 2번 캐샷', '패스백 컷': '5번 → 3번 → 2번 컷인',
     '리버스': '빈 코너 3번 · 핸들러 4번', '트라이앵글': '빈 코너 4번 · 핸들러 3번', '킹스': '3번 핸들러 · 4번→2번 자리 · 2번 코너',
-    '리버스 스택': '4번 핸들러 · 3번→2번 자리 · 2번 코너', '펀치': '2번·4번이 막고 있을 때', '하이퍼': '샷클락 부족 / 상대 5번 골밑',
-    '① 투맨 따라붙기': '끝까지 따라붙기', '② 4번 따라가기 요청': '하드픽 → 4번이 따라가기', '③ 스위치': '센 픽 → 스위치',
-    '④ 5OUT 로테이션': '5아웃 · 한 칸씩', '2-3 존 깨기': '공방 비추 · 연습 필요'
+    '리버스 스택': '4번 핸들러 · 3번→2번 자리 · 2번 코너', '펀치': '2번·4번이 막고 있을 때', '하이퍼': '샷클락 부족 / 상대 5번 골밑'
   };
   const SHEET_W = 2000, SHEET_H = 930;   // 가로 폰 비율(약 2.15:1)로 그리고 화면에 맞게 줄이기
   function overview(which) {
@@ -488,16 +471,17 @@
         const d = el('div', 'apd');
         if (p.btn) d.append(el('span', 'apk', p.btn + ' '));
         d.append(el('span', 'apt', SHORT[p.n] || p.tip || p.steps.map(s => s.c).slice(0, 2).join(' → ')));
-        r.append(el('div', 'apn', p.n), d);
+        if (p.n === g) r.append(d);   // 묶음 = 전술 하나면 이름은 위 제목으로 충분
+        else r.append(el('div', 'apn', p.n), d);
         r.onclick = () => { side = which; group = g; idx = i; close(); render(); const c = document.querySelector('.tcard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
         box.append(r);
       });
       cols.append(box);
     });
-    NOTES[which].forEach(([title, items], k) => {
+    notesOf(which).filter(r => r.lines.length).forEach((r, k) => {
       const n = el('div', 'an' + (k ? ' k' : ''));
-      n.append(el('div', 'anh', title));
-      const ul = el('ul'); items.forEach(t => ul.append(el('li', '', t))); n.append(ul);
+      n.append(el('div', 'anh', r.title));
+      const ul = el('ul'); r.lines.forEach(t => ul.append(el('li', '', t))); n.append(ul);
       cols.append(n);
     });
     sheet.append(head, cols);
@@ -534,6 +518,11 @@
       render();
     },
     hide: stop,
+    setNotes(rows, opts) {
+      NOTE_ROWS = (rows || []).map(r => ({ ...r, lines: r.lines || [] }));
+      noteOpts = { ...noteOpts, ...(opts || {}) };
+      if (document.getElementById('tacticBody') && document.querySelector('#tacticBody .tcard')) render();
+    },
     _data: { ATTACK, DEFENSE }
   };
 })();
