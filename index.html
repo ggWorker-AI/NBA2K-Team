@@ -788,7 +788,8 @@ function render(att, av) {
   $('st').value = time[me] ? time[me].start_time : '21:00'; showTime();
 
   const order = { '참석': 0, '미정': 1, '불참': 2 };
-  att.sort((a, b) => order[a.status] - order[b.status] || a.member.localeCompare(b.member));
+  // 참석 먼저, 그 안에서는 먼저 체크한 순서 (id 작은 것 = 먼저 체크, 시간만 바꿔도 순서 그대로)
+  att.sort((a, b) => order[a.status] - order[b.status] || a.id - b.id);
   const yes = att.filter(a => a.status === '참석');
   $('teamTitle').textContent = `팀 현황 (참석 ${yes.length}명 · 불참 ${att.filter(a => a.status === '불참').length}명)`;
 
