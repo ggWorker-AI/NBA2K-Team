@@ -869,7 +869,10 @@ async function loadReview() {
 // 사람 버튼 순서 (Grracias·ggWorker 는 서브 캐릭터라 맨 끝). 목록에 없는 사람은 그 사이에.
 const RORDER = ['HO-SHIN', 'jin_0857', 'god_do9510', 'JustGodori', 'Dolce'], RSUB = ['Grracias', 'ggWorker'];
 const rRank = n => RSUB.includes(n) ? 1000 + RSUB.indexOf(n) : RORDER.includes(n) ? RORDER.indexOf(n) : 500;
-const mainFirst = (role, names) => [...names].sort((a, b) => rRank(a) - rRank(b));
+// 4번·5번은 따로 정한 순서 (복기하기·팀 인원 현황 같이 씀)
+const POS_ORDER = { 4: ['JustGodori', 'Grracias', 'Dolce'], 5: ['HO-SHIN', 'JustGodori', 'jin_0857'] };
+const posRank = (r, n) => POS_ORDER[r] && POS_ORDER[r].includes(n) ? POS_ORDER[r].indexOf(n) - 100 : rRank(n);
+const mainFirst = (role, names) => [...names].sort((a, b) => posRank(role, a) - posRank(role, b));
 function rPeople(role) {
   const names = roster.filter(m => (m.roles || []).includes(role)).map(m => m.name);
   rNotes.filter(x => x.role === role && x.target).forEach(x => { if (!names.includes(x.target)) names.push(x.target); });
@@ -1437,9 +1440,7 @@ function renderRoster(box) {
   box.append(sum);
 
   box.append(el('div', 'msec', '포지션별'));
-  // 순서: 복기하기와 같음 (서브 캐릭터 그라·지지는 끝), 4번·5번은 따로 정한 순서
-  const POS_ORDER = { 4: ['JustGodori', 'Grracias', 'Dolce'], 5: ['HO-SHIN', 'JustGodori', 'jin_0857'] };
-  const posRank = (r, n) => POS_ORDER[r] && POS_ORDER[r].includes(n) ? POS_ORDER[r].indexOf(n) - 100 : rRank(n);
+  // 순서: 복기하기와 같음 (서브 캐릭터 그라·지지는 끝, 4번·5번은 따로 정한 순서)
   [1, 2, 3, 4, 5].forEach(r => {
     const who = roster.filter(m => m.roles.includes(r)).sort((a, b) => posRank(r, a.name) - posRank(r, b.name));
     const row = el('div', 'pos r' + r);
