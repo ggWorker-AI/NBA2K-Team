@@ -719,7 +719,7 @@ function tab(name) {
 $('tabToday').onclick = () => tab('today');
 $('tabTactic').onclick = () => tab('tactic');
 $('tabVideo').onclick = () => tab('video');
-$('tabReview').onclick = () => tab('review');
+$('tabReview').onclick = () => { rAuto = true; tab('review'); };
 
 /* ---------- 날짜 선택 ---------- */
 function buildDays() {
@@ -869,9 +869,19 @@ const rNewKey = () => 'rnew2k:' + me;
 const rNewGet = () => { try { return JSON.parse(localStorage.getItem(rNewKey()) || '[]'); } catch (e) { return []; } };
 const rNewSet = a => { try { localStorage.setItem(rNewKey(), JSON.stringify(a)); } catch (e) {} };
 let rNotes = [], rRole = 1, rPerson = '', rPickRole = 1, rPickWho = '';
+// 복기 탭을 열면 내 포지션의 내 복기를 먼저 (새 피드백 있는 포지션 우선, 없으면 내 첫 롤)
+let rAuto = false;
+function rMyDefault() {
+  if (!rAuto) return; rAuto = false;
+  const m = roster.find(x => x.name === me), roles = (m && m.roles) || [];
+  if (!roles.length) return;
+  const nw = rNewGet().map(o => o.role).filter(r => roles.includes(r));
+  rRole = nw.length ? nw[0] : roles[0]; rPerson = me; rPickRole = rRole; rPickWho = '';
+}
 async function loadReview() {
+  if (rosterLive) rMyDefault();
   renderReview();
-  try { if (!rosterLive) await loadRoster(); rNotes = await call('review_list'); renderReview(); }
+  try { if (!rosterLive) { await loadRoster(); rMyDefault(); } rNotes = await call('review_list'); renderReview(); }
   catch (e) { fail(e, '불러오지 못했어요'); }
 }
 // 그 롤 사람들: 명단에서 그 롤인 사람 + 그 롤로 피드백 받은 사람
