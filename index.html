@@ -870,7 +870,7 @@ async function loadReview() {
 const RORDER = ['HO-SHIN', 'jin_0857', 'god_do9510', 'JustGodori', 'Dolce'], RSUB = ['Grracias', 'ggWorker'];
 const rRank = n => RSUB.includes(n) ? 1000 + RSUB.indexOf(n) : RORDER.includes(n) ? RORDER.indexOf(n) : 500;
 // 4번·5번은 따로 정한 순서 (복기하기·팀 인원 현황 같이 씀)
-const POS_ORDER = { 4: ['JustGodori', 'Grracias', 'Dolce'], 5: ['HO-SHIN', 'JustGodori', 'jin_0857'] };
+const POS_ORDER = { 1: ['ggWorker', 'god_do9510'], 2: ['Grracias', 'god_do9510'], 4: ['JustGodori', 'Grracias', 'Dolce'], 5: ['HO-SHIN', 'JustGodori', 'jin_0857'] };
 const posRank = (r, n) => POS_ORDER[r] && POS_ORDER[r].includes(n) ? POS_ORDER[r].indexOf(n) - 100 : rRank(n);
 const mainFirst = (role, names) => [...names].sort((a, b) => posRank(role, a) - posRank(role, b));
 function rPeople(role) {
@@ -1401,7 +1401,7 @@ $('auth').onclick = e => { if (e.target === $('auth')) authClose(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeModal(); authClose(); } });
 
 /* ---------- 1. 팀 인원 현황 ---------- */
-const DEFAULT_ROSTER = [['ggWorker', [1, 3]], ['Grracias', [2, 3, 4]], ['JustGodori', [3, 4, 5]], ['jin_0857', [3, 5]], ['HO-SHIN', [5]]].map(([name, roles]) => ({ name, roles }));
+const DEFAULT_ROSTER = [['ggWorker', [1, 3]], ['Grracias', [2, 3, 4]], ['HO-SHIN', [5]], ['jin_0857', [3, 5]], ['JustGodori', [3, 4, 5]], ['god_do9510', [1, 2, 3]], ['Dolce', [3, 4]]].map(([name, roles]) => ({ name, roles }));   // 못 불러올 때만 (팀 참가 순서)
 let roster = DEFAULT_ROSTER, rosterLive = false;
 async function loadRoster() {
   try {
@@ -1455,7 +1455,7 @@ function renderRoster(box) {
   const h = el('div', 'msec'); h.append(el('span', '', '멤버별'));
   if (edit) h.append(el('span', '', '롤을 눌러 켜고 끌 수 있어요'));
   box.append(h);
-  [...roster].sort((a, b) => rRank(a.name) - rRank(b.name)).forEach(m => {
+  roster.forEach(m => {   // 멤버별: 팀 참가 순서 (roster.created_at)
     const card = el('div', 'mem');
     const top = el('div', 'top');
     const nm = el('div', 'nm', m.name);
