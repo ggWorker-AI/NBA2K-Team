@@ -333,6 +333,14 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .tvar button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;font:700 14px "Noto Sans KR",sans-serif;color:var(--mute)}
 .tvar button.on{background:var(--court);border-color:var(--court);color:#fff}
 .tcard{padding:12px}
+.tnote .tempty{color:var(--mute);list-style:none;margin-left:-18px}
+.tnbar{display:flex;justify-content:flex-end;gap:14px;margin-top:6px}
+.tnbar button{background:none;border:0;padding:2px 0;font:700 12px "Noto Sans KR",sans-serif;color:var(--mute)}
+.tnform textarea,.tnform input{width:100%;font:15px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);border-radius:8px;padding:9px 10px;color:var(--ink);background:#fff;min-height:0}
+.tnhint{font-size:11px;color:var(--mute);margin:4px 2px 0}
+.tnbtns{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.tnbtns button{width:auto;padding:8px 16px;border-radius:8px;font:700 14px "Noto Sans KR",sans-serif}
+.tnbtns .ghost{border:1px solid var(--line);background:#fff;color:var(--ink)}
 .thead{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tname{font:400 26px "Black Han Sans",sans-serif;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tbtn{font:700 14px "Noto Sans KR",sans-serif;background:var(--ink);color:#fff;border-radius:7px;padding:3px 9px}
@@ -663,6 +671,7 @@ function tab(name) {
   if (name === 'video') loadVideos();
   if (name === 'review') loadReview();
   if (window.Tactics) name === 'tactic' ? Tactics.show() : Tactics.hide();
+  if (name === 'tactic') loadTacticNotes();
 }
 $('tabToday').onclick = () => tab('today');
 $('tabTactic').onclick = () => tab('tactic');
@@ -1284,6 +1293,17 @@ $('vadd').onclick = async () => {
   }, { passive: false });
 })();
 
+/* ---------- 팀전술 주의사항 (구단주만 편집) ---------- */
+async function loadTacticNotes() {
+  try {
+    const rows = await api('/tactic_notes?select=id,side,ord,title,lines&order=ord');
+    Tactics.setNotes(rows, {
+      canEdit: isOwner(),
+      save: async (id, lines) => { try { await call('tactic_note_save', { p_id: id, p_lines: lines }); toast('저장했어요'); } catch (e) { fail(e, '저장 실패'); throw e; } }
+    });
+  } catch (e) { /* 못 불러오면 주의사항만 비어 보여요 */ }
+}
+
 /* ---------- 메뉴 ---------- */
 const CATS = [['team', '팀에 대한 의견'], ['1', '1번 롤에 대한 의견'], ['2', '2번 롤에 대한 의견'], ['3', '3번 롤에 대한 의견'], ['4', '4번 롤에 대한 의견'], ['5', '5번 롤에 대한 의견']];
 const catName = k => (CATS.find(c => c[0] === k) || [k, k])[1];
@@ -1768,7 +1788,7 @@ boot();
 loadTeamName();
 setInterval(() => { if (!document.hidden && me && !$('viewToday').classList.contains('hide')) refresh(); }, 30000);
 </script>
-<script src="tactics.js?v=20261222"></script>
+<script src="tactics.js?v=20261223"></script>
 <script>
 // 타이틀 누르면 팀 기조 (바깥 누르면 닫힘)
 document.getElementById('appTitle').addEventListener('click', () => document.getElementById('creed').classList.remove('hide'));
