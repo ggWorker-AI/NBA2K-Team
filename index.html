@@ -457,7 +457,6 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
       <div id="team"></div>
       <div class="share">
         <button type="button" class="kakao" id="shareBtn">💬 카톡에 현황 전달</button>
-        <a class="openroom" id="roomLink" href="https://open.kakao.com/o/grAY3T1i" target="_blank" rel="noopener noreferrer">오픈채팅방 열기</a>
       </div>
     </div>
   </section>
@@ -888,7 +887,7 @@ $('shareBtn').onclick = async () => {
   try {
     await navigator.clipboard.writeText(shareText);
     toast('복사했어요. 오픈채팅방에 붙여넣기 하세요', 3500);
-    window.open($('roomLink').href, '_blank', 'noopener');
+    window.open('https://open.kakao.com/o/grAY3T1i', '_blank', 'noopener');
   } catch (e) { prompt('아래 내용을 복사해서 보내주세요', shareText); }
 };
 
