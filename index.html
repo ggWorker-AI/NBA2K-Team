@@ -13,7 +13,7 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font-family:"Noto Sans KR",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:env(safe-area-inset-bottom,0)}
-#appTitle{cursor:pointer;-webkit-tap-highlight-color:transparent}
+#appTitle{flex:1;min-width:0;white-space:nowrap;overflow:hidden;margin-right:10px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #appTitle::after{content:" ⓘ";font-size:.5em;vertical-align:middle;opacity:.6}
 #rnotice{position:fixed;inset:0;z-index:910;background:#0b16309c;display:flex;align-items:center;justify-content:center;padding:16px}
 #rnotice.hide{display:none}
@@ -418,7 +418,7 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
   </div>
 </div>
 <header>
-  <h1 id="appTitle">2K27 TEAM</h1>
+  <h1 id="appTitle">[****] - NBA2K TEAM</h1>
   <button class="who" id="who">닉네임</button>
 </header>
 <nav>
@@ -1605,9 +1605,18 @@ function renderReceived(box) {
 }
 
 /* ---------- 팀 이름 (팀명 투표로 정해지면 바뀌어요) ---------- */
+// 제목이 한 줄에 다 들어가게 글자 크기를 줄여요 (26px → 최소 14px)
+function fitTitle() {
+  const h = $('appTitle'); let f = 26; h.style.fontSize = f + 'px';
+  while (f > 14 && h.scrollWidth > h.clientWidth) h.style.fontSize = --f + 'px';
+}
+addEventListener('resize', fitTitle);
+fitTitle();
+if (document.fonts) document.fonts.ready.then(fitTitle);
 function showTeamName(name) {
   if (!name) return;
-  $('appTitle').textContent = name;
+  $('appTitle').textContent = '[' + name + '] - NBA2K TEAM';
+  fitTitle();
   $('loginTitle').textContent = '';
   $('loginTitle').append(name, el('br'), '팀 스케줄');
   document.title = name + ' 팀 스케줄';
