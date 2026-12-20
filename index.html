@@ -802,11 +802,12 @@ function render(att, av, setGo) {
   // 체크 안 한 팀원은 불참으로 (맨 아래, 명단 순서)
   if (rosterLive) roster.forEach(m => { if (!att.some(a => a.member === m.name)) att.push({ member: m.name, status: '불참', none: true }); });
   const yes = att.filter(a => a.status === '참석');
-  $('teamTitle').textContent = `팀 현황 (참석 ${yes.length}명 · 불참 ${att.filter(a => a.status === '불참').length}명)`;
+  $('teamTitle').textContent = `팀 현황 (참석 ${yes.length}명)`;
 
   const team = $('team'); team.textContent = '';
-  if (!att.some(a => !a.none)) team.append(el('div', 'empty', '아직 아무도 체크하지 않았어요. 첫 번째로 체크해보세요.'));
-  att.forEach(a => {
+  // 화면에는 참석한 사람만, 먼저 체크한 순서대로 (불참·체크 안 함은 카톡 전달 인원 수에만)
+  if (!yes.length) team.append(el('div', 'empty', '아직 참석 체크한 사람이 없어요. 첫 번째로 체크해보세요.'));
+  yes.forEach(a => {
     const row = el('div', 'member');
     const left = el('div'); left.append(el('b', '', a.member));
     const t = time[a.member];
