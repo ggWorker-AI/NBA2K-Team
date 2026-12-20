@@ -858,20 +858,21 @@ function render(att, av, setGo) {
     hero.append(el('div', 'big', '--:--'), el('div', 'sub', `${GO_N}명 이상 참석하면 출발 시간이 정해져요 (지금 ${ts.length}명)`));
   }
 
-  // 카톡에 현황 전달 문구
+  // 카톡에 현황 전달 문구 (불참자 이름은 안 넣어요, 참석자는 시작 시간 빠른 순)
   const [, mm, dd] = day.split('-').map(Number);
   const wd = '일월화수목금토'[new Date(day + 'T00:00').getDay()];
   const no = att.filter(a => a.status === '불참');
-  const lines = [`🏀 ${mm}/${dd}(${wd}) 팀 현황`];
-  lines.push(go ? `🚀 출발 ${fmtT(go)}` : `🚀 출발 시간 미정 (${GO_N}명 이상 모이면 정해져요)`);
-  if (allT) lines.push(`⏰ 다 모이는 시간 ${fmtT(allT)}`);
+  const lines = [`🏀 ${mm}/${dd}(${wd})`];
+  const goLbl = (day === ymd(new Date()) ? '오늘 ' : '') + '출발 시간 - ';
+  lines.push(go ? goLbl + fmtT(go) : goLbl + `미정 (${GO_N}명 이상 모이면 정해져요)`);
+  if (allT) lines.push(`   (다 모이는 시간 ${fmtT(allT)})`);
   lines.push(`참석 ${yes.length}명 · 불참 ${no.length}명`);
-  if (yes.length) lines.push('참석: ' + yes.map(a => time[a.member] ? `${a.member}(${fmtT(time[a.member].start_time)})` : a.member).join(', '));
-  if (no.length) lines.push('불참: ' + no.map(a => a.member + (a.none ? '(체크 안 함)' : '')).join(', '));
-  if (go) lines.push(merc ? `🙋 용병 ${merc}명 구해요 (출발 때 ${atGo}명)` : '✅ 출발 때 5명 다 모여요, 용병 필요 없어요');
-  else if (yes.length < TEAM_N) lines.push(`🙋 지금 참석 ${yes.length}명, 용병 ${TEAM_N - yes.length}명 필요`);
-  if (!att.some(a => !a.none)) lines.push('아직 아무도 체크 안 했어요!');
-  lines.push('👉 체크하러 가기: ' + location.href.split('#')[0].split('?')[0]);
+  const ys = [...yes].sort((a, b) => { const x = time[a.member] ? tk(time[a.member].start_time) : '9', y = time[b.member] ? tk(time[b.member].start_time) : '9'; return x < y ? -1 : x > y ? 1 : a.id - b.id; });
+  const w = Math.max(0, ...ys.map(a => a.member.length)) + 2;
+  ys.forEach(a => lines.push('   ' + (time[a.member] ? a.member.padEnd(w) + `(${fmtT(time[a.member].start_time)})` : a.member)));
+  lines.push('');
+  if (go) lines.push(merc ? `🙋 용병 ${merc}명 구해야해요 (출발 때 ${atGo}명)` : `✅ 출발 때 ${TEAM_N}명 다 모여요, 용병 필요 없어요`);
+  else if (yes.length < TEAM_N) lines.push(`🙋 용병 ${TEAM_N - yes.length}명 구해야해요 (지금 참석 ${yes.length}명)`);
   shareText = lines.join('\n');
 }
 
