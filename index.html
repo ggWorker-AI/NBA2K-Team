@@ -1383,7 +1383,7 @@ function openMenu() {
     const recv = menuItem('📥', '요청받은 내용', '팀원들이 보낸 메시지', openReceived);
     z.append(el('div', 'lbl', '구단주 전용'), recv);
     pop.append(el('div', 'msep'), z);
-    call('requests_list2').then(list => { if (list && list.length) recv.append(el('span', 'cnt', String(list.length))); }).catch(() => {});
+    call('requests_list2').then(list => { const n = (list || []).filter(x => x.id > reqSeen()).length; if (n) recv.append(el('span', 'cnt', String(n))); }).catch(() => {});
   }
   const out = el('button', 'mi sub', '로그아웃 (다른 이름으로 접속)'); out.type = 'button';
   out.onclick = () => { closeMenu(); logout(); };
@@ -1571,10 +1571,15 @@ function renderRequest(box) {
 
 /* ---------- 구단주: 요청받은 내용 ---------- */
 let recvFilter = 'all', recvList = [];
+// 확인한 요청 중 가장 큰 id (이 기기). 이보다 큰 것만 메뉴에 빨간 숫자로
+const reqSeen = () => +(localStorage.getItem('reqseen2k') || 0);
 async function openReceived() {
   recvList = [];
   openModal('요청받은 내용', renderReceived);
-  try { recvList = await call('requests_list2') || []; rerender(); } catch (e) { fail(e, '불러오기 실패'); }
+  try {
+    recvList = await call('requests_list2') || []; rerender();
+    const mx = Math.max(reqSeen(), ...recvList.map(x => +x.id || 0)); localStorage.setItem('reqseen2k', String(mx));
+  } catch (e) { fail(e, '불러오기 실패'); }
 }
 function renderReceived(box) {
   box.textContent = '';
