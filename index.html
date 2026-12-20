@@ -137,6 +137,9 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .pro{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:#fff}
 .proh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.proh b{font-size:17px;color:var(--ink)}
 .ptag{background:var(--ink);color:#fff;font-size:12px;font-weight:700;border-radius:20px;padding:2px 9px}
+.ptools{margin-left:auto;display:flex;gap:12px}
+.ptools button{background:none;border:0;padding:0;font-size:13px;color:var(--no)}
+.pby{margin-top:8px;font-size:12px;color:var(--mute)}
 .pwhy{margin-top:8px;font-size:14px;line-height:1.55;color:#38445c}
 .plabel{margin-top:10px;font-weight:700;font-size:14px;color:var(--ink)}
 .plook{margin:4px 0 0;padding-left:22px;font-size:15px;font-weight:700;color:var(--ball);line-height:1.7}
@@ -464,6 +467,13 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
       <input id="vurl" type="url" placeholder="유튜브 링크 붙여넣기" style="margin-bottom:8px">
       <input id="vtitle" maxlength="60" placeholder="한 줄 설명 (선택)" style="margin-bottom:12px">
       <button class="primary" id="vadd">공유하기</button>
+    </div>
+    <div class="card hide" id="pshare">
+      <h2 id="pFormT">🏆 고수 유튜브 추가하기</h2>
+      <input id="pname" maxlength="40" placeholder="선수 이름" style="margin-bottom:8px">
+      <textarea id="pfeat" maxlength="300" placeholder="플레이어 특징 (예: 한국 4번 고수, 콜과 수비 위치가 좋음)" style="min-height:72px;margin-bottom:8px"></textarea>
+      <input id="purl" type="url" inputmode="url" placeholder="유튜브 링크 (채널이나 영상)" style="margin-bottom:12px">
+      <div style="display:flex;gap:8px"><button class="ghost hide" id="pcancel" type="button">취소</button><button class="primary" id="padd" type="button">추가하기</button></div>
     </div>
   </section>
 </main>
@@ -1016,6 +1026,7 @@ async function loadVideos() {
   catch (e) { $('vlist').textContent = '불러오지 못했어요. 잠시 후 다시 시도해주세요.'; return; }
   renderVideos();
   showLatest();
+  loadPros();
 }
 // 고른 탭(라이브 / 개별 추가)의 최신 영상을 위에 크게
 const vList = () => videos.filter(v => vFilter === 'live' ? isLive(v) : !isLive(v));
@@ -1118,26 +1129,63 @@ function play(v, autoplay) {
   const yt = el('a', '', '유튜브에서 보기'); yt.href = v.url; yt.target = '_blank'; yt.rel = 'noopener noreferrer'; m.append(yt);
   document.querySelectorAll('#vlist .vid').forEach(r => r.classList.toggle('on', +r.dataset.id === v.id));
 }
-// 고수 유튜브 (구단주가 추천) — 추가는 아래 목록에
-const PROS = [
-  { name: '웅진코웨이', tag: '한국 4번 고수', url: 'https://www.youtube.com/@Woonginkoway',
-    why: '빡팀 상대론 턴오버 이끌어내기 힘들어요. 이 두 가지만 100% 따라 해도 2인자!',
-    look: ['어떤 상황에서 어떤 콜을 하는지', '수비 위치'] }
-];
+// 고수 유튜브 (팀원이 추가, supabase pros 테이블)
+let pros = [], pEdit = null;
 function renderPros() {
   const box = $('vlist'); box.textContent = '';
-  PROS.forEach(p => {
+  if (!pros.length) box.append(el('div', 'empty', '아직 고수 유튜브가 없어요. 아래에서 추가해 보세요.'));
+  pros.forEach(p => {
     const c = el('div', 'pro');
-    const h = el('div', 'proh'); h.append(el('b', '', p.name), el('span', 'ptag', p.tag)); c.append(h);
-    if (p.why) c.append(el('div', 'pwhy', p.why));
+    const h = el('div', 'proh'); h.append(el('b', '', p.name)); if (p.tag) h.append(el('span', 'ptag', p.tag));
+    if (p.added_by === me || isOwner()) {
+      const t = el('div', 'ptools');
+      const ed = el('button', 'del', '수정'); ed.type = 'button'; ed.style.color = 'var(--court)';
+      ed.onclick = () => {
+        pEdit = p.id; $('pname').value = p.name; $('pfeat').value = p.feature || ''; $('purl').value = p.url;
+        $('pFormT').textContent = '✏️ ' + p.name + ' 수정'; $('padd').textContent = '수정 저장'; $('pcancel').classList.remove('hide');
+        $('pshare').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+      const d = el('button', 'del', '삭제'); d.type = 'button';
+      d.onclick = async () => {
+        if (!confirm(p.name + ' 고수를 목록에서 지울까요?')) return;
+        try { await call('pro_delete', { p_id: p.id }); loadPros(); } catch (e) { fail(e, '삭제 실패'); }
+      };
+      t.append(ed, d); h.append(t);
+    }
+    c.append(h);
+    if (p.feature) c.append(el('div', 'pwhy', p.feature));
     if (p.look && p.look.length) {
       c.append(el('div', 'plabel', '👀 이것만 보기'));
       const ol = el('ol', 'plook'); p.look.forEach(t => ol.append(el('li', '', t))); c.append(ol);
     }
-    const a = el('a', 'pgo', '▶ 유튜브 채널 보기'); a.href = p.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    c.append(el('div', 'pby', p.added_by + ' 추천'));
+    const a = el('a', 'pgo', /youtube\.com\/(@|c\/|channel\/|user\/)/.test(p.url) ? '▶ 유튜브 채널 보기' : '▶ 유튜브에서 보기');
+    if (/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(p.url)) a.href = p.url;
+    a.target = '_blank'; a.rel = 'noopener noreferrer';
     c.append(a); box.append(c);
   });
 }
+async function loadPros() {
+  try { pros = await api('/pros?select=*&order=created_at.asc'); } catch (e) { pros = []; }
+  if (vFilter === 'pro') renderVideos();
+}
+function pReset() {
+  pEdit = null; $('pname').value = ''; $('pfeat').value = ''; $('purl').value = '';
+  $('pFormT').textContent = '🏆 고수 유튜브 추가하기'; $('padd').textContent = '추가하기'; $('pcancel').classList.add('hide');
+}
+$('pcancel').onclick = pReset;
+$('padd').onclick = async () => {
+  const name = $('pname').value.trim(), feat = $('pfeat').value.trim(), url = $('purl').value.trim();
+  if (!name) return toast('선수 이름을 적어주세요');
+  if (!/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(url)) return toast('유튜브 링크를 붙여넣어 주세요');
+  $('padd').disabled = true;
+  try {
+    if (pEdit) await call('pro_update', { p_id: pEdit, p_name: name, p_feature: feat, p_url: url });
+    else await call('pro_add', { p_name: name, p_feature: feat, p_url: url });
+    toast(pEdit ? '고쳤어요' : name + ' 추가했어요'); pReset(); loadPros();
+  } catch (e) { fail(e, '저장 실패'); }
+  $('padd').disabled = false;
+};
 function renderVideos() {
   // 라이브 / 개별 추가 / 고수 탭
   const tb = $('vtabs'); tb.textContent = '';
@@ -1148,6 +1196,7 @@ function renderVideos() {
   });
   $('nowCard').classList.toggle('hide', vFilter === 'pro');
   $('vshare').classList.toggle('hide', vFilter !== 'team');
+  $('pshare').classList.toggle('hide', vFilter !== 'pro');
   $('vhd').textContent = { live: '🔴 라이브 영상', team: '팀원이 올린 영상', pro: '🏆 고수 유튜브' }[vFilter];
   $('vcount').textContent = vFilter === 'pro' ? '' : (vList().length ? vList().length + '개' : '');
   if (vFilter === 'pro') return renderPros();
