@@ -78,6 +78,7 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .rtabs{display:flex;gap:6px;margin-bottom:12px}
 .rtabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 0;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:1px;font-family:"Noto Sans KR",sans-serif}
 .rtabs button b{font-size:16px}
+.vtabs button b{font-size:15px}
 .rtabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .rnote{border-top:1px solid var(--line);padding:10px 0}
 .rnote.star{background:#fff;border-left:3px solid #ffc828;padding-left:9px}
@@ -163,7 +164,6 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .nowt{font-weight:700;font-size:15px;line-height:1.4;margin-bottom:4px;word-break:break-word}
 .nowm{font-size:12px;color:var(--mute)}
 .nowm a{color:var(--court);margin-left:6px}
-.vfilter{margin-bottom:4px}
 #vlist{max-height:62vh;overflow-y:auto;margin:0 -6px;padding:0 6px;overscroll-behavior:contain}
 .vid.on{background:#2a56c614;border-radius:8px;margin:0 -6px;padding:10px 6px}
 .vplay{display:flex;gap:10px;flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit}
@@ -449,17 +449,17 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
   </section>
 
   <section id="viewVideo" class="hide">
+    <div class="rtabs vtabs" id="vtabs"></div>
     <div class="card" id="nowCard">
       <div class="player" id="player"><div class="idle">아래 목록에서 영상을 눌러 재생하세요</div></div>
       <div class="nowt" id="nowTitle"></div>
       <div class="nowm" id="nowMeta"></div>
     </div>
     <div class="card">
-      <div class="vhead"><h2>공유된 영상<span class="vcount" id="vcount"></span></h2><button type="button" class="sync hide" id="ytSync">🔴 라이브 불러오기</button></div>
-      <div class="vfilter" id="vfilter"></div>
+      <div class="vhead"><h2><span id="vhd">영상</span><span class="vcount" id="vcount"></span></h2></div>
       <div id="vlist"></div>
     </div>
-    <div class="card">
+    <div class="card" id="vshare">
       <h2>영상 공유하기</h2>
       <input id="vurl" type="url" placeholder="유튜브 링크 붙여넣기" style="margin-bottom:8px">
       <input id="vtitle" maxlength="60" placeholder="한 줄 설명 (선택)" style="margin-bottom:12px">
@@ -1010,13 +1010,20 @@ $('rSend').onclick = async () => {
   } catch (e) { fail(e, '등록 실패'); }
   finally { $('rSend').disabled = false; }
 };
-let videos = [], vFilter = 'all', playing = null;
+let videos = [], vFilter = 'live', playing = null;
 async function loadVideos() {
-  $('ytSync').classList.toggle('hide', !isOwner());
   try { videos = await api('/videos?select=*&order=created_at.desc&limit=200'); }
   catch (e) { $('vlist').textContent = '불러오지 못했어요. 잠시 후 다시 시도해주세요.'; return; }
   renderVideos();
-  if (!playing) { const first = videos.find(v => ytId(v.url)); if (first) play(first, false); }
+  showLatest();
+}
+// 고른 탭(라이브 / 개별 추가)의 최신 영상을 위에 크게
+const vList = () => videos.filter(v => vFilter === 'live' ? isLive(v) : !isLive(v));
+function showLatest() {
+  if (vFilter === 'pro' || (playing && vList().some(v => v.id === playing))) return;
+  const first = vList().find(v => ytId(v.url));
+  if (first) play(first, false);
+  else { playing = null; $('player').innerHTML = '<div class="idle">아직 영상이 없어요</div>'; $('nowTitle').textContent = ''; $('nowMeta').textContent = ''; }
 }
 const vDate = v => new Date(v.created_at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' });
 const isLive = v => v.source === 'youtube_live';
@@ -1132,22 +1139,19 @@ function renderPros() {
   });
 }
 function renderVideos() {
-  const lives = videos.filter(isLive).length;
-  $('vcount').textContent = videos.length ? videos.length + '개' : '';
-  // 전체 / 라이브 / 팀원 영상 고르기
-  const fb = $('vfilter'); fb.textContent = '';
-  {
-    const chips = el('div', 'chips');
-    [['all', '전체', videos.length], ['live', '🔴 라이브', lives], ['team', '팀원 영상', videos.length - lives], ['pro', '🏆 고수', PROS.length]].forEach(([k, label, n]) => {
-      if (!n && k !== 'all' && k !== 'pro') return;
-      const b = el('button', k === vFilter ? 'on' : '', label); b.type = 'button'; b.append(el('span', 'n', String(n)));
-      b.onclick = () => { vFilter = k; renderVideos(); };
-      chips.append(b);
-    });
-    fb.append(chips);
-  }
+  // 라이브 / 개별 추가 / 고수 탭
+  const tb = $('vtabs'); tb.textContent = '';
+  [['live', '🔴 라이브'], ['team', '개별 추가'], ['pro', '🏆 고수']].forEach(([k, label]) => {
+    const b = el('button', k === vFilter ? 'on' : ''); b.type = 'button'; b.append(el('b', '', label));
+    b.onclick = () => { if (vFilter === k) return; vFilter = k; renderVideos(); showLatest(); };
+    tb.append(b);
+  });
+  $('nowCard').classList.toggle('hide', vFilter === 'pro');
+  $('vshare').classList.toggle('hide', vFilter !== 'team');
+  $('vhd').textContent = { live: '🔴 라이브 영상', team: '팀원이 올린 영상', pro: '🏆 고수 유튜브' }[vFilter];
+  $('vcount').textContent = vFilter === 'pro' ? '' : (vList().length ? vList().length + '개' : '');
   if (vFilter === 'pro') return renderPros();
-  const list = videos.filter(v => vFilter === 'all' || (vFilter === 'live') === isLive(v));
+  const list = vList();
   const box = $('vlist'); box.textContent = '';
   if (!list.length) box.append(el('div', 'empty', '아직 공유된 영상이 없어요. 첫 영상을 올려보세요.'));
   list.forEach(v => {
@@ -1183,15 +1187,6 @@ function renderVideos() {
     box.append(row);
   });
 }
-$('ytSync').onclick = async () => {
-  $('ytSync').disabled = true;
-  try {
-    const r = await call('yt_sync_now');
-    toast(r.error ? '불러오기 실패: ' + r.error : (r.added ? `새 라이브 ${r.added}개를 추가했어요` : '새 라이브가 없어요'), 4000);
-    loadVideos();
-  } catch (e) { fail(e, '불러오기 실패'); }
-  $('ytSync').disabled = false;
-};
 $('vadd').onclick = async () => {
   const url = $('vurl').value.trim(), title = $('vtitle').value.trim();
   if (!/^https?:\/\//.test(url)) return toast('http로 시작하는 링크를 붙여넣으세요');
@@ -1199,7 +1194,7 @@ $('vadd').onclick = async () => {
   try {
     await call('video_add', { p_url: url, p_title: title });
     $('vurl').value = ''; $('vtitle').value = '';
-    toast('공유했어요'); loadVideos();
+    toast('공유했어요'); playing = null; loadVideos();
   } catch (e) { fail(e, '공유 실패'); }
   $('vadd').disabled = false;
 };
