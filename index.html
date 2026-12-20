@@ -54,6 +54,10 @@ main{max-width:560px;margin:0 auto;padding:14px 14px 40px}
 .hero{background:var(--court);color:#fff;border-radius:14px;padding:16px;margin-bottom:14px;border:2px solid #fff;outline:2px solid var(--court)}
 .hero small{display:block;font-size:13px;opacity:.85}
 .hero .big{font-family:"Black Han Sans",sans-serif;font-size:32px;line-height:1.2;margin-top:4px}
+.hero .allt{font-size:12px;opacity:.8;margin-bottom:8px}
+.hero .gohead{display:flex;align-items:center;gap:6px;font-size:13px;opacity:.95}
+.hero .goedit{margin-left:auto;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:3px 10px;font:700 12px "Noto Sans KR",sans-serif}
+.hero .goedit+.goedit{margin-left:0}
 .hero .sub{font-size:13px;margin-top:4px;opacity:.9}
 .timebtn{width:100%;padding:14px;border-radius:8px;border:1px solid var(--court);background:#fff;color:var(--ink);font:400 28px "Black Han Sans",sans-serif}
 .ghost{flex:0 0 90px;border:1px solid var(--line);background:#fff;color:var(--mute);border-radius:8px;font:700 16px "Noto Sans KR",sans-serif}
@@ -451,8 +455,8 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
     <div class="card">
       <h2 id="teamTitle">팀 현황</h2>
       <div id="team"></div>
-      <div class="share hide">
-        <button type="button" class="kakao" id="shareBtn">카톡으로 현황 공유</button>
+      <div class="share">
+        <button type="button" class="kakao" id="shareBtn">💬 카톡에 현황 전달</button>
         <a class="openroom" id="roomLink" href="https://open.kakao.com/o/grAY3T1i" target="_blank" rel="noopener noreferrer">오픈채팅방 열기</a>
       </div>
     </div>
@@ -760,28 +764,32 @@ function mark() {
   [...wheel.children].forEach((c, i) => c.classList.toggle('on', i === sel));
 }
 wheel.onscroll = () => requestAnimationFrame(mark);
-$('stv').onclick = () => {
-  const [h, m] = $('st').value.split(':').map(Number);
-  $('sheet').classList.remove('hide');
+let sheetCb = null;
+function openWheel(val, cb) {
+  const [h, m] = val.split(':').map(Number);
+  sheetCb = cb; $('sheet').classList.remove('hide');
   wheel.scrollTop = (h * 2 + (m >= 30 ? 1 : 0)) * 40;
   mark();
-};
-$('sheetOk').onclick = () => { $('st').value = wheel.children[sel].dataset.v; showTime(); $('sheet').classList.add('hide'); };
+}
+$('stv').onclick = () => openWheel($('st').value, v => { $('st').value = v; showTime(); });
+$('sheetOk').onclick = () => { $('sheet').classList.add('hide'); if (sheetCb) sheetCb(wheel.children[sel].dataset.v); };
 $('sheetNo').onclick = () => $('sheet').classList.add('hide');
 $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').classList.add('hide'); };
 
 async function refresh() {
   if (!me) return;
   try {
-    const [att, av] = await Promise.all([
+    const [att, av, dp] = await Promise.all([
       api(`/attendance?day=eq.${day}&select=*`),
-      api(`/availability?day=eq.${day}&select=*`)
+      api(`/availability?day=eq.${day}&select=*`),
+      api(`/depart_times?day=eq.${day}&select=start_time`).catch(() => [])
     ]);
-    render(att, av);
+    render(att, av, (dp && dp[0] && dp[0].start_time) || '');
   } catch (e) { $('team').textContent = '불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어주세요.'; }
 }
 
-function render(att, av) {
+const TEAM_N = 5, GO_N = 3;   // 5:5 팀, 3명 모이면 출발
+function render(att, av, setGo) {
   const time = {}; av.forEach(a => time[a.member] = a);
   const mine = att.find(a => a.member === me);
   setStatus(mine ? mine.status : '');
@@ -814,25 +822,50 @@ function render(att, av) {
     team.append(row);
   });
 
-  // 참석자 모두 모일 수 있는 시간 = 참석자 중 가장 늦은 시작 시간
+  // 시작 시간 빠른 순. 다 모이는 시간 = 가장 늦은 시간, 출발 = 3번째로 빠른 시간 (구단주가 정하면 그 시간)
   const withTime = yes.filter(a => time[a.member]);
+  const tk = t => (t < '06:00' ? '1' : '0') + t;   // 새벽 시간은 밤 다음으로
+  const ts = withTime.map(a => time[a.member].start_time).sort((a, b) => tk(a) < tk(b) ? -1 : tk(a) > tk(b) ? 1 : 0);
+  const allT = ts.length ? ts[ts.length - 1] : '';
+  const autoGo = ts.length >= GO_N ? ts[GO_N - 1] : '';
+  const go = setGo || autoGo;
+  const atGo = go ? ts.filter(t => tk(t) <= tk(go)).length : 0;      // 출발 시간에 있는 사람
+  const merc = go ? Math.max(0, TEAM_N - atGo) : 0;
   const hero = $('hero'); hero.textContent = '';
-  hero.append(el('small', '', '참석자가 모두 모일 수 있는 시간'));
-  if (withTime.length >= 1) {
-    const s = withTime.map(a => time[a.member].start_time).sort().pop();
-    hero.append(el('div', 'big', `${fmtT(s)} 부터`), el('div', 'sub', `참석 ${withTime.length}명 중 가장 늦은 시작 시간 기준`));
+  hero.append(el('small', 'allt', allT ? `다 모이는 시간 ${fmtT(allT)} (참석 ${ts.length}명)` : '참석 체크하고 시작 시간을 저장하면 계산돼요'));
+  const top = el('div', 'gohead'); top.append(el('span', '', '🚀 출발 시간'));
+  if (isOwner()) {
+    const ed = el('button', 'goedit', '수정'); ed.type = 'button';
+    ed.onclick = () => openWheel(go || allT || '21:00', async v => {
+      try { await call('depart_set', { p_day: day, p_time: v }); toast('출발 시간을 바꿨어요'); refresh(); } catch (e) { fail(e, '저장 실패'); }
+    });
+    top.append(ed);
+    if (setGo) {
+      const rs = el('button', 'goedit', '자동으로'); rs.type = 'button';
+      rs.onclick = async () => { try { await call('depart_set', { p_day: day, p_time: '' }); toast('3명 모이는 시간으로 돌렸어요'); refresh(); } catch (e) { fail(e, '저장 실패'); } };
+      top.append(rs);
+    }
+  }
+  hero.append(top);
+  if (go) {
+    hero.append(el('div', 'big', `${fmtT(go)} 출발`));
+    hero.append(el('div', 'sub', (setGo ? '구단주가 정한 시간' : `${GO_N}명 모이는 시간 기준`) + ` · 그때 ${atGo}명` + (merc ? ` · 용병 ${merc}명 필요` : ' · 5명 다 모여요')));
   } else {
-    hero.append(el('div', 'big', '--:--'), el('div', 'sub', '참석 체크하고 시작 시간을 저장하면 계산돼요'));
+    hero.append(el('div', 'big', '--:--'), el('div', 'sub', `${GO_N}명 이상 참석하면 출발 시간이 정해져요 (지금 ${ts.length}명)`));
   }
 
-  // 카톡 공유용 요약 문구 (버튼은 지금 숨김)
+  // 카톡에 현황 전달 문구
   const [, mm, dd] = day.split('-').map(Number);
   const wd = '일월화수목금토'[new Date(day + 'T00:00').getDay()];
   const no = att.filter(a => a.status === '불참');
-  const lines = [`🏀 ${mm}/${dd}(${wd}) 2K27 팀 현황`, `참석 ${yes.length}명 · 불참 ${no.length}명`];
-  if (withTime.length) lines.push(`⏰ ${fmtT(withTime.map(a => time[a.member].start_time).sort().pop())}부터 다 모일 수 있어요`);
+  const lines = [`🏀 ${mm}/${dd}(${wd}) 팀 현황`];
+  lines.push(go ? `🚀 출발 ${fmtT(go)}` : `🚀 출발 시간 미정 (${GO_N}명 이상 모이면 정해져요)`);
+  if (allT) lines.push(`⏰ 다 모이는 시간 ${fmtT(allT)}`);
+  lines.push(`참석 ${yes.length}명 · 불참 ${no.length}명`);
   if (yes.length) lines.push('참석: ' + yes.map(a => time[a.member] ? `${a.member}(${fmtT(time[a.member].start_time)})` : a.member).join(', '));
   if (no.length) lines.push('불참: ' + no.map(a => a.member).join(', '));
+  if (go) lines.push(merc ? `🙋 용병 ${merc}명 구해요 (출발 때 ${atGo}명)` : '✅ 출발 때 5명 다 모여요, 용병 필요 없어요');
+  else if (att.length && yes.length < TEAM_N) lines.push(`🙋 지금 참석 ${yes.length}명, 용병 ${TEAM_N - yes.length}명 필요`);
   if (!att.length) lines.push('아직 아무도 체크 안 했어요!');
   lines.push('👉 체크하러 가기: ' + location.href.split('#')[0].split('?')[0]);
   shareText = lines.join('\n');
