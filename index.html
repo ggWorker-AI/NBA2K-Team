@@ -121,18 +121,16 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .rmeta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}.rmeta b{color:var(--ink);font-size:14px}
 .rmeta .del{margin-left:auto;background:none;border:0;color:var(--no);font-size:12px;padding:0}
 .rbody{margin-top:4px;font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word;color:#222c40}
-.rpeople{margin:2px 0 10px}
-.rpeople button.common,.rwho button.common{border-style:dashed}
+.rpeople{margin:-2px 0 12px}
+.rpeople button.common{background:#fff3ea;border-color:#f6b48c;color:#c4500f}
+.rpeople button.common.on{background:var(--ball);border-color:var(--ball);color:#fff}
+.rform h2 small{font-size:13px;font-weight:400;color:var(--mute)}
 .rform h2{margin-bottom:10px}
 #viewReview .rform textarea{min-height:84px;margin-bottom:8px}
 #rClipUrl,.rClipEd{width:100%;font:15px "Noto Sans KR",sans-serif;border:1px solid var(--line);border-radius:8px;padding:10px;background:#fff;color:var(--ink)}
 .rclhint{font-size:12px;color:var(--mute);min-height:6px;margin:4px 2px 8px}
 .rclhint.ok{color:var(--ok);font-weight:700}.rclhint.bad{color:var(--no)}
 .rto{background:var(--ball);color:#fff;font-weight:700;font-size:12px;border-radius:999px;padding:2px 8px}
-.rwho{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-.rwho button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 12px;font:700 13px "Noto Sans KR",sans-serif;color:var(--ink)}
-.rwho button.dim{color:var(--mute);opacity:.75}
-.rwho button.on{background:var(--ink);border-color:var(--ink);color:#fff;opacity:1}
 .rlabel{font-weight:700;font-size:14px;color:var(--ink);margin:4px 0 8px}
 #viewReview textarea{min-height:110px;margin-bottom:10px}
 .pro{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:#fff}
@@ -436,15 +434,14 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 
   <section id="viewReview" class="hide">
     <div class="rtabs" id="rtabs"></div>
+    <div class="chips rpeople" id="rpeople"></div>
     <div class="card rform">
       <h2 id="rFormT">✍️ 피드백 등록</h2>
-      <div class="rwho" id="rwho"></div>
       <textarea id="rBody" maxlength="1000" placeholder="존중하는 말투로, 솔직하게 😊"></textarea>
       <input id="rClipUrl" type="url" inputmode="url" placeholder="🎬 유튜브 링크 (선택) · 시작 시간부터 8초 반복">
       <div class="rclhint" id="rClipHint"></div>
       <button type="button" class="primary" id="rSend">등록하기</button>
     </div>
-    <div class="chips rpeople" id="rpeople"></div>
     <div class="card hide" id="rcard">
       <div class="vhead"><h2 id="rTitle">PG 피드백</h2><span class="vcount" id="rcount"></span></div>
       <div id="rlist"></div>
@@ -834,10 +831,10 @@ function renderReview() {
   // 사람 이름을 눌러야 펼쳐짐 (다시 누르면 접힘). '*' = 그 포지션 공통
   if (rPerson && rPerson !== '*' && !people.includes(rPerson)) rPerson = '';
   const common = RN[rRole] + ' 공통';
-  [...people.map(nm => [nm, nm, roleNotes.filter(x => x.target === nm).length]), ['*', common, roleNotes.filter(x => !x.target).length]].forEach(([k, label, n]) => {
+  [['*', common, roleNotes.filter(x => !x.target).length], ...people.map(nm => [nm, nm, roleNotes.filter(x => x.target === nm).length])].forEach(([k, label, n]) => {
     const b = el('button', (k === rPerson ? 'on' : '') + (k === '*' ? ' common' : ''), label); b.type = 'button';
     if (n) b.append(el('span', 'n', String(n)));
-    b.onclick = () => { rPerson = rPerson === k ? '' : k; if (rPerson) rPickWho = rPerson; renderReview(); };
+    b.onclick = () => { rPerson = rPerson === k ? '' : k; renderReview(); };
     pp.append(b);
   });
   $('rcard').classList.toggle('hide', !rPerson);
@@ -897,16 +894,11 @@ function renderReview() {
     }
     box.append(row);
   });
-  // 등록: 위 포지션의 사람 + 공통
-  rPickRole = rRole;
-  $('rFormT').textContent = '✍️ ' + RN[rRole] + ' 피드백 등록';
-  const wp = $('rwho'); wp.textContent = '';
-  if (rPickWho && rPickWho !== '*' && !people.includes(rPickWho)) rPickWho = '';
-  [...people.map(nm => [nm, nm]), ['*', common]].forEach(([k, label]) => {
-    const b = el('button', (k === rPickWho ? 'on' : '') + (k === '*' ? ' common' : ''), label); b.type = 'button';
-    b.onclick = () => { rPickWho = k; renderReview(); };
-    wp.append(b);
-  });
+  // 등록: 위에서 고른 사람(또는 공통)에게
+  rPickRole = rRole; rPickWho = rPerson;
+  const ft = $('rFormT'); ft.textContent = '✍️ ';
+  if (rPerson) ft.append(rPerson === '*' ? common + ' 피드백 등록' : rPerson + '님에게 피드백');
+  else ft.append('피드백 등록 ', el('small', '', '위에서 받을 사람을 골라주세요'));
 }
 const photoCache = new Map();
 async function loadPhoto(pid, im) {
@@ -1003,7 +995,7 @@ function openLbox(list, i) {
 }
 $('rSend').onclick = async () => {
   const body = $('rBody').value.trim(), clip = linkClip($('rClipUrl').value);
-  if (!rPickWho) return toast('누구에게 줄 피드백인지 골라주세요');
+  if (!rPickWho) return toast('위에서 받을 사람(또는 공통)을 먼저 골라주세요', 3000);
   if (clip && clip.bad) return toast('유튜브 링크를 확인해주세요');
   if (!body && !clip) return toast('내용을 적거나 유튜브 링크를 넣어주세요');
   $('rSend').disabled = true;
