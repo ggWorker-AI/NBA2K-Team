@@ -28,6 +28,8 @@
   11. `11_review_gif.sql` — 사진에 GIF 움짤 허용(그대로 저장, 3MB까지), 사진은 review_photo_add 로 한 장씩 올림 (anon 시간 제한 3초 때문) (실행됨)
   12. `12_review_edit.sql` — 피드백 내용 편집 review_edit (쓴 사람 또는 구단주) (실행됨)
   13. `13_review_clips.sql` — 유튜브 구간 움짤 review_notes.clips [{v,s,d}], review_clip_add (영상 ID·시작 초·3~30초). 앱에서 소리 없이 그 구간만 반복, 화면에 보일 때만 재생 (실행됨)
+  14. `14_review_clip_set.sql` — 편집에서 유튜브 구간 넣기·바꾸기·지우기 review_clip_set (피드백 하나에 1개, 기본 8초) (실행됨)
+- 복기하기 화면: 포지션 탭 → 피드백 등록(그 포지션 사람 + "PG 공통" 등) → 사람 버튼(누르면 펼침). 공통 피드백은 target 이 null 이고 그 포지션 모든 사람 목록에 같이 보여요. 사진 올리기 칸은 뺐어요(유튜브 구간만).
 
 ## 주의
 
