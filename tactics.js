@@ -404,7 +404,7 @@
       chips.append(b);
     });
     root.append(chips);
-    requestAnimationFrame(() => { const on = chips.querySelector('.on'); if (on) chips.scrollLeft = on.offsetLeft - 14; });
+    requestAnimationFrame(() => { const on = chips.querySelector('.on'); if (on) chips.scrollLeft += on.getBoundingClientRect().left - chips.getBoundingClientRect().left - 14; });
 
     // 2) 세부 전술
     const plays = list.filter(p => p.g === group);
