@@ -1248,6 +1248,42 @@ $('vadd').onclick = async () => {
   $('vadd').disabled = false;
 };
 
+/* ---------- PC: 가로로 넘치는 버튼 줄을 마우스로 끌어서 넘기기 (휴대폰은 원래 손가락으로 됨) ---------- */
+(() => {
+  const scroller = t => {
+    for (let e = t; e && e !== document.body; e = e.parentElement) {
+      if (e.scrollWidth > e.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return e;
+    }
+    return null;
+  };
+  let drag = null;
+  document.addEventListener('mousedown', ev => {
+    if (ev.button !== 0) return;
+    const sc = scroller(ev.target); if (!sc) return;
+    drag = { sc, x: ev.clientX, left: sc.scrollLeft, moved: false, snap: sc.style.scrollSnapType };
+  });
+  document.addEventListener('mousemove', ev => {
+    if (!drag) return;
+    const dx = ev.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) > 5) { drag.moved = true; drag.sc.style.scrollSnapType = 'none'; drag.sc.style.cursor = 'grabbing'; }
+    if (drag.moved) { drag.sc.scrollLeft = drag.left - dx; ev.preventDefault(); }
+  });
+  document.addEventListener('mouseup', () => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    d.sc.style.cursor = ''; d.sc.style.scrollSnapType = d.snap;
+    if (d.moved) document.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true });
+  });
+  // 마우스 휠(세로)로도 가로 줄 넘기기
+  document.addEventListener('wheel', ev => {
+    if (Math.abs(ev.deltaY) <= Math.abs(ev.deltaX)) return;
+    const sc = scroller(ev.target); if (!sc) return;
+    const max = sc.scrollWidth - sc.clientWidth;
+    if ((ev.deltaY < 0 && sc.scrollLeft <= 0) || (ev.deltaY > 0 && sc.scrollLeft >= max - 1)) return;
+    sc.scrollLeft += ev.deltaY; ev.preventDefault();
+  }, { passive: false });
+})();
+
 /* ---------- 메뉴 ---------- */
 const CATS = [['team', '팀에 대한 의견'], ['1', '1번 롤에 대한 의견'], ['2', '2번 롤에 대한 의견'], ['3', '3번 롤에 대한 의견'], ['4', '4번 롤에 대한 의견'], ['5', '5번 롤에 대한 의견']];
 const catName = k => (CATS.find(c => c[0] === k) || [k, k])[1];
