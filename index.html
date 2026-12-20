@@ -779,6 +779,7 @@ $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').classList.ad
 async function refresh() {
   if (!me) return;
   try {
+    if (!rosterLive) await loadRoster();
     const [att, av, dp] = await Promise.all([
       api(`/attendance?day=eq.${day}&select=*`),
       api(`/availability?day=eq.${day}&select=*`),
@@ -798,18 +799,21 @@ function render(att, av, setGo) {
   const order = { '참석': 0, '미정': 1, '불참': 2 };
   // 참석 먼저, 그 안에서는 먼저 체크한 순서 (id 작은 것 = 먼저 체크, 시간만 바꿔도 순서 그대로)
   att.sort((a, b) => order[a.status] - order[b.status] || a.id - b.id);
+  // 체크 안 한 팀원은 불참으로 (맨 아래, 명단 순서)
+  if (rosterLive) roster.forEach(m => { if (!att.some(a => a.member === m.name)) att.push({ member: m.name, status: '불참', none: true }); });
   const yes = att.filter(a => a.status === '참석');
   $('teamTitle').textContent = `팀 현황 (참석 ${yes.length}명 · 불참 ${att.filter(a => a.status === '불참').length}명)`;
 
   const team = $('team'); team.textContent = '';
-  if (!att.length) team.append(el('div', 'empty', '아직 아무도 응답하지 않았어요. 첫 번째로 체크해보세요.'));
+  if (!att.some(a => !a.none)) team.append(el('div', 'empty', '아직 아무도 체크하지 않았어요. 첫 번째로 체크해보세요.'));
   att.forEach(a => {
     const row = el('div', 'member');
     const left = el('div'); left.append(el('b', '', a.member));
     const t = time[a.member];
     if (t && a.status !== '불참') left.append(el('span', 't', `${fmtT(t.start_time)}부터`));
+    if (a.none) left.append(el('span', 't', '체크 안 함'));
     const right = el('div'); right.append(el('span', 'tag ' + a.status, a.status));
-    if (a.member === me || isOwner()) {
+    if (!a.none && (a.member === me || isOwner())) {
       const d = el('button', 'mdel', '삭제'); d.type = 'button';
       d.setAttribute('aria-label', a.member + ' 응답 삭제');
       d.onclick = async () => {
@@ -863,10 +867,10 @@ function render(att, av, setGo) {
   if (allT) lines.push(`⏰ 다 모이는 시간 ${fmtT(allT)}`);
   lines.push(`참석 ${yes.length}명 · 불참 ${no.length}명`);
   if (yes.length) lines.push('참석: ' + yes.map(a => time[a.member] ? `${a.member}(${fmtT(time[a.member].start_time)})` : a.member).join(', '));
-  if (no.length) lines.push('불참: ' + no.map(a => a.member).join(', '));
+  if (no.length) lines.push('불참: ' + no.map(a => a.member + (a.none ? '(체크 안 함)' : '')).join(', '));
   if (go) lines.push(merc ? `🙋 용병 ${merc}명 구해요 (출발 때 ${atGo}명)` : '✅ 출발 때 5명 다 모여요, 용병 필요 없어요');
-  else if (att.length && yes.length < TEAM_N) lines.push(`🙋 지금 참석 ${yes.length}명, 용병 ${TEAM_N - yes.length}명 필요`);
-  if (!att.length) lines.push('아직 아무도 체크 안 했어요!');
+  else if (yes.length < TEAM_N) lines.push(`🙋 지금 참석 ${yes.length}명, 용병 ${TEAM_N - yes.length}명 필요`);
+  if (!att.some(a => !a.none)) lines.push('아직 아무도 체크 안 했어요!');
   lines.push('👉 체크하러 가기: ' + location.href.split('#')[0].split('?')[0]);
   shareText = lines.join('\n');
 }
