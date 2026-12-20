@@ -866,10 +866,12 @@ async function loadReview() {
 }
 // 그 롤 사람들: 명단에서 그 롤인 사람 + 그 롤로 피드백 받은 사람
 // 롤별 첫 번째 사람 (주 포지션)
-const RMAIN = { 1: 'ggWorker', 2: 'Grracias', 3: 'jin_0857', 4: 'JustGodori', 5: 'HO-SHIN' };
-const mainFirst = (role, names) => names.includes(RMAIN[role]) ? [RMAIN[role], ...names.filter(n => n !== RMAIN[role])] : names;
+// 사람 버튼 순서 (Grracias·ggWorker 는 서브 캐릭터라 맨 끝). 목록에 없는 사람은 그 사이에.
+const RORDER = ['HO-SHIN', 'jin_0857', 'god_do9510', 'JustGodori', 'Dolce'], RSUB = ['Grracias', 'ggWorker'];
+const rRank = n => RSUB.includes(n) ? 1000 + RSUB.indexOf(n) : RORDER.includes(n) ? RORDER.indexOf(n) : 500;
+const mainFirst = (role, names) => [...names].sort((a, b) => rRank(a) - rRank(b));
 function rPeople(role) {
-  const names = roster.filter(m => (m.roles || []).includes(role) || m.name === RMAIN[role]).map(m => m.name);
+  const names = roster.filter(m => (m.roles || []).includes(role)).map(m => m.name);
   rNotes.filter(x => x.role === role && x.target).forEach(x => { if (!names.includes(x.target)) names.push(x.target); });
   return mainFirst(role, names);
 }
