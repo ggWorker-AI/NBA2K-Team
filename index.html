@@ -136,6 +136,8 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .rmeta .del{margin-left:auto;background:none;border:0;color:var(--no);font-size:12px;padding:0}
 .rbody{margin-top:4px;font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word;color:#222c40}
 .rpeople{margin:-2px 0 12px}
+.rpeople button{position:relative}
+.rpeople .dot{position:absolute;right:2px;bottom:2px;width:11px;height:11px;border-radius:50%;background:#e5322d;border:2px solid #fff}
 .rpeople button.common{background:#fff3ea;border-color:#f6b48c;color:#c4500f}
 .rpeople button.common.on{background:var(--ball);border-color:var(--ball);color:#fff}
 .rform h2 small{font-size:13px;font-weight:400;color:var(--mute)}
@@ -574,6 +576,8 @@ async function reviewNotice() {
   let list;
   try { list = await call('review_unseen'); } catch (e) { return; }
   if (!Array.isArray(list) || !list.length) return;
+  const nw = rNewGet(); list.forEach(x => { if (!nw.some(o => o.id === x.id)) nw.push({ id: x.id, role: x.role }); }); rNewSet(nw);
+  if (!$('viewReview').classList.contains('hide')) renderReview();
   const box = $('rnList'); box.textContent = '';
   list.slice(0, 4).forEach(x => {
     const it = el('div', 'ni'), m = el('div', 'nm');
@@ -858,6 +862,10 @@ $('save').onclick = async () => {
 /* ---------- 영상 ---------- */
 const ytId = u => { const m = u.match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/); return m ? m[1] : ''; };
 /* ---------- 복기하기 (롤별 → 사람별 피드백) ---------- */
+// 나에게 새로 온 피드백 id (내 버튼에 빨간 점, 내 이름 눌러 보면 사라짐)
+const rNewKey = () => 'rnew2k:' + me;
+const rNewGet = () => { try { return JSON.parse(localStorage.getItem(rNewKey()) || '[]'); } catch (e) { return []; } };
+const rNewSet = a => { try { localStorage.setItem(rNewKey(), JSON.stringify(a)); } catch (e) {} };
 let rNotes = [], rRole = 1, rPerson = '', rPickRole = 1, rPickWho = '';
 async function loadReview() {
   renderReview();
@@ -893,9 +901,12 @@ function renderReview() {
   // 사람 이름을 눌러야 펼쳐짐 (다시 누르면 접힘). '*' = 그 포지션 공통
   if (rPerson && rPerson !== '*' && !people.includes(rPerson)) rPerson = '';
   const common = RN[rRole] + ' 공통';
-  [['*', common, roleNotes.filter(x => !x.target).length], ...people.map(nm => [nm, nm, roleNotes.filter(x => x.target === nm).length])].forEach(([k, label, n]) => {
+  // 내가 지금 내 피드백을 펼쳐 보고 있으면 이 포지션의 새 표시는 확인한 걸로
+  let nw = me ? rNewGet() : [];
+  if (me && rPerson === me && nw.some(o => o.role === rRole)) { nw = nw.filter(o => o.role !== rRole); rNewSet(nw); }
+  [['*', common], ...people.map(nm => [nm, nm])].forEach(([k, label]) => {
     const b = el('button', (k === rPerson ? 'on' : '') + (k === '*' ? ' common' : ''), label); b.type = 'button';
-    if (n) b.append(el('span', 'n', String(n)));
+    if (k === me && nw.some(o => o.role === rRole && rNotes.some(x => x.id === o.id))) b.append(el('span', 'dot'));
     b.onclick = () => { rPerson = rPerson === k ? '' : k; renderReview(); };
     pp.append(b);
   });
