@@ -573,7 +573,16 @@ function setMe(name, tok, isOwn) {
   $('myTitle').textContent = me + '님의 일정';
   $('login').classList.add('hide'); $('auth').classList.add('hide');
   refresh();
-  reviewNotice();
+  startPrompts();
+}
+// 접속하자마자: 팀명 투표 안 한 사람은 투표 팝업 먼저, 닫으면 복기 알림
+let afterModal = null;
+async function startPrompts() {
+  let e = null;
+  try { await loadEvents(); e = events.find(x => x.kind === 'team_name' && x.phase === 'vote' && !x.my_vote); } catch (err) {}
+  if (!e) return reviewNotice();
+  afterModal = reviewNotice;
+  openVote(e);
 }
 // 나에게 새 복기 피드백이 생겼으면 접속할 때 한 번만 알려주기 (닫거나 바로가기 누르면 다시 안 뜸)
 async function reviewNotice() {
@@ -1456,7 +1465,10 @@ function openModal(title, render) {
   render($('mbody'));
   $('mbody').scrollTop = 0;
 }
-function closeModal() { $('modal').classList.add('hide'); modalRender = null; }
+function closeModal() {
+  $('modal').classList.add('hide'); modalRender = null;
+  if (afterModal) { const f = afterModal; afterModal = null; setTimeout(f, 200); }
+}
 const rerender = () => { if (modalRender) modalRender($('mbody')); };
 $('mclose').onclick = closeModal;
 $('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
