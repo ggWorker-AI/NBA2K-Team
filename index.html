@@ -1883,7 +1883,10 @@ function openVote(e) {
     box.append(el('div', 'safe', '🗳️ 마음에 드는 팀 이름 하나를 골라주세요. 모두 투표하면 가장 많이 받은 이름으로 결정돼요.'));
     const list = el('div', 'vopts');
     const topV = Math.max(0, ...(e.proposals || []).map(p => p.votes || 0));   // 지금 1등은 주황색
-    (e.proposals || []).forEach(p => {
+    // 표 많은 순, 같으면 구단주가 정한 순서(VTIE) → 제안 순서
+    const VTIE = ['loop', 'aura', 'synergy', 'homies'], vt = n => { const i = VTIE.indexOf(n.toLowerCase()); return i < 0 ? 99 : i; };
+    const props = (e.proposals || []).map((p, i) => ({ ...p, i })).sort((a, b) => (b.votes || 0) - (a.votes || 0) || vt(a.name) - vt(b.name) || a.i - b.i);
+    props.forEach(p => {
       const b = el('button', 'vopt' + (pick === p.id ? ' on' : '')); b.type = 'button';
       b.append(el('span', 'vn', p.name));
       if (p.votes != null) b.append(el('span', 'vc' + (p.votes && p.votes === topV ? ' top' : ''), p.votes + '표'));
