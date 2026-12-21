@@ -317,7 +317,10 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .vopts{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
 .vopt{background:#fff;border:2px solid var(--line);border-radius:10px;padding:14px;font:700 17px "Noto Sans KR",sans-serif;color:var(--ink);text-align:left}
 .vopt.on{border-color:var(--court);background:#2a56c614}
-.vopt.on::after{content:" ✔";color:var(--court)}
+.vopt{display:flex;align-items:center;gap:8px}
+.vopt.on .vn::after{content:" ✔";color:var(--court)}
+.vopt .vc{margin-left:auto;font-size:14px;font-weight:700;color:var(--mute);white-space:nowrap}
+.vopt .vc.top{color:var(--ball)}
 .mi .dot{margin-left:auto;background:#d11;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 7px}
 /* 팀전술 */
 .tseg button{font-size:16px;padding:12px 0}
@@ -1879,8 +1882,11 @@ function openVote(e) {
     box.textContent = '';
     box.append(el('div', 'safe', '🗳️ 마음에 드는 팀 이름 하나를 골라주세요. 모두 투표하면 가장 많이 받은 이름으로 결정돼요.'));
     const list = el('div', 'vopts');
+    const topV = Math.max(0, ...(e.proposals || []).map(p => p.votes || 0));   // 지금 1등은 주황색
     (e.proposals || []).forEach(p => {
-      const b = el('button', 'vopt' + (pick === p.id ? ' on' : ''), p.name); b.type = 'button';
+      const b = el('button', 'vopt' + (pick === p.id ? ' on' : '')); b.type = 'button';
+      b.append(el('span', 'vn', p.name));
+      if (p.votes != null) b.append(el('span', 'vc' + (p.votes && p.votes === topV ? ' top' : ''), p.votes + '표'));
       b.setAttribute('aria-pressed', pick === p.id);
       b.onclick = () => { pick = p.id; list.querySelectorAll('.vopt').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); };
       list.append(b);
