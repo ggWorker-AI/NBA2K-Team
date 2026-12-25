@@ -1,4 +1,5 @@
-/* 전술보드: 코트 위 선수(파랑 1~5, 빨강 1~5)와 공을 손가락으로 옮기고, 녹화해서 다시 보거나 영상으로 저장
+/* 전술보드: 코트 위 선수(파랑 1~5, 빨강 1~5)와 공을 손가락으로 옮기고, 녹화해서 다시 보기
+   저장은 영상이 아니라 움직임(좌표)만 → 아래 목록에서 팀원 누구나 다시 보기 (boards 테이블, 21_boards.sql)
    좌표는 팀전술 그림과 같아요 (가로 -14~514, 세로 0~400, 위쪽이 골대) */
 (function () {
   const W = 528, H = 400, OX = 14;              // 캔버스 = 코트 viewBox
@@ -9,6 +10,22 @@
   const guard = p => { const dx = RIM[0] - p[0], dy = RIM[1] - p[1], l = Math.hypot(dx, dy) || 1, d = Math.min(30, l * .5); return [p[0] + dx / l * d, p[1] + dy / l * d]; };
   const MAX_SEC = 60;
   let box, cv, ctx, court, pos, holder, showOpp, drag, rec, frames, playing, raf, lastTrails;
+  let api = null, saved = [], curId = null, fresh = false;   // fresh = 방금 녹화해서 아직 저장 안 함
+  const KEYS = ['b1', 'b2', 'b3', 'b4', 'b5', 'r1', 'r2', 'r3', 'r4', 'r5', 'ball'];
+  // 저장 형식: { v:1, opp, f:[[ms, x,y, x,y, ...(KEYS 순서)]] } · 50ms마다 하나, 정수 좌표
+  function encode(fr) {
+    const f = []; let last = -1e9;
+    fr.forEach((x, i) => {
+      if (x.t - last < 50 && i !== fr.length - 1) return;
+      last = x.t; const row = [Math.round(x.t)];
+      KEYS.forEach(k => row.push(Math.round(x.pos[k][0]), Math.round(x.pos[k][1])));
+      f.push(row);
+    });
+    return { v: 1, opp: fr[0].opp, f };
+  }
+  function decode(d) {
+    return (d.f || []).map(row => { const pos = {}; KEYS.forEach((k, i) => pos[k] = [row[1 + i * 2], row[2 + i * 2]]); return { t: row[0], pos, opp: d.opp !== false }; });
+  }
 
   function reset() {
     pos = {};
@@ -100,11 +117,13 @@
     const q = s => box.querySelector(s);
     q('.bRec').textContent = rec ? '⏹ 녹화 끝' : '⏺ 녹화';
     q('.bRec').classList.toggle('on', !!rec);
-    q('.bPlay').disabled = q('.bSave').disabled = !frames || frames.length < 2 || !!rec || !!playing;
+    q('.bPlay').disabled = !frames || frames.length < 2 || !!rec || !!playing;
+    q('.bSave').disabled = !fresh || !frames || frames.length < 2 || !!rec || !!playing;
     q('.bReset').disabled = q('.bOpp').disabled = !!rec || !!playing;
     q('.bOpp').textContent = showOpp ? '상대 숨기기' : '상대 보이기';
     q('.bHint').textContent = rec ? '녹화 중… 선수·공을 움직이세요 (최대 ' + MAX_SEC + '초)'
-      : playing ? '재생 중…' : frames && frames.length > 1 ? '▶ 재생으로 다시 보기 · 💾 영상으로 저장해서 카톡에 공유'
+      : playing ? '재생 중…' : fresh ? '▶ 재생으로 확인하고 📌 저장하면 아래 목록에 올라가요'
+      : frames && frames.length > 1 ? '▶ 재생으로 다시 보기 · 아래 목록에서 다른 전술 보기'
       : '선수와 공을 손가락으로 옮겨요 · 공을 선수 옆에 놓으면 같이 움직여요';
   }
   function startRec() {
@@ -131,8 +150,9 @@
     let j = frames.length - 1; while (j > i && same(frames[j], frames[j - 1])) j--;
     const t0 = frames[Math.max(0, i - 1)].t;
     frames = frames.slice(Math.max(0, i - 1), j + 1).map(f => ({ ...f, t: f.t - t0 }));
-    try { localStorage.setItem('board2k', JSON.stringify(frames.filter((f, k) => k % 2 === 0 || k === frames.length - 1))); } catch (e) {}
-    setBtn();
+    fresh = frames.length > 1; curId = null;
+    try { localStorage.setItem('board2k', JSON.stringify(encode(frames))); } catch (e) {}
+    setBtn(); if (saved.length) renderList();
   }
   // 녹화한 걸 다시 그리기 (onDone: 끝나면)
   function play(onDone) {
@@ -140,15 +160,22 @@
     playing = true; setBtn();
     const end = frames[frames.length - 1].t, HOLD = 900;
     const trails = {};
+    for (const id in frames[0].pos) trails[id] = [frames[0].pos[id]];
     let k = 0, t0 = performance.now();
     const tick = now => {
       const t = now - t0;
       while (k < frames.length - 1 && frames[k + 1].t <= t) {
         k++;
         const f = frames[k];
-        for (const id in f.pos) { (trails[id] = trails[id] || [frames[0].pos[id]]); const a = trails[id], p = f.pos[id], l = a[a.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 2) a.push(p); }
+        for (const id in f.pos) { const a = trails[id], p = f.pos[id], l = a[a.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 2) a.push(p); }
       }
-      draw(frames[k], trails);
+      // 사이 프레임은 부드럽게 이어서
+      const a = frames[k], b = frames[Math.min(k + 1, frames.length - 1)];
+      const u = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 0;
+      const cur = { pos: {}, opp: a.opp };
+      for (const id in a.pos) cur.pos[id] = [a.pos[id][0] + (b.pos[id][0] - a.pos[id][0]) * u, a.pos[id][1] + (b.pos[id][1] - a.pos[id][1]) * u];
+      const tr = {}; for (const id in trails) tr[id] = [...trails[id], cur.pos[id]];
+      draw(cur, tr);
       if (t < end + HOLD) raf = requestAnimationFrame(tick);
       else {
         playing = false;
@@ -160,29 +187,62 @@
     };
     raf = requestAnimationFrame(tick);
   }
-  function pickMime() {
-    const list = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
-    return list.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
-  }
+  // 목록에 저장 (제목만 묻고 움직임 좌표만 올려요)
   async function save() {
-    if (!cv.captureStream || !window.MediaRecorder) return alert('이 브라우저에서는 영상 저장이 안 돼요. ▶ 재생을 화면 녹화로 찍어 주세요.');
-    const mime = pickMime(), stream = cv.captureStream(30);
-    const mr = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : {});
-    const chunks = [];
-    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-    mr.onstop = async () => {
-      const type = (mr.mimeType || mime || 'video/webm').split(';')[0];
-      const ext = type.includes('mp4') ? 'mp4' : 'webm';
-      const blob = new Blob(chunks, { type });
-      const file = new File([blob], 'tactic-board.' + ext, { type });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: '전술보드' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    if (!api || !frames || frames.length < 2) return;
+    const d = new Date(), def = `전술 ${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const title = prompt('저장할 이름 (예: 나오스 수비 대응)', def);
+    if (title == null) return;
+    if (!title.trim()) return api.toast('이름을 적어주세요');
+    const btn = box.querySelector('.bSave'); btn.disabled = true;
+    try {
+      curId = await api.call('board_save', { p_title: title.trim().slice(0, 40), p_data: encode(frames) });
+      fresh = false; api.toast('저장했어요 📌'); loadList();
+    } catch (e) { api.toast('저장 실패: ' + (e.message || e)); }
+    setBtn();
+  }
+  async function loadList() {
+    const el = box.querySelector('.blist');
+    if (!api) { el.innerHTML = ''; return; }
+    try { saved = await api.call('board_list') || []; } catch (e) { el.textContent = '목록을 못 불러왔어요'; return; }
+    renderList();
+  }
+  function renderList() {
+    const el = box.querySelector('.blist'); el.textContent = '';
+    const h = document.createElement('div'); h.className = 'blh'; h.textContent = `📁 저장된 전술 (${saved.length})`; el.append(h);
+    if (!saved.length) { const e = document.createElement('div'); e.className = 'bempty'; e.textContent = '아직 저장된 전술이 없어요. 녹화하고 📌 저장을 눌러보세요.'; el.append(e); return; }
+    saved.forEach(x => {
+      const it = document.createElement('div'); it.className = 'bitem' + (x.id === curId ? ' on' : '');
+      const info = document.createElement('div'); info.className = 'binfo';
+      const t = document.createElement('b'); t.textContent = x.title;
+      const m = document.createElement('small');
+      m.textContent = x.author + ' · ' + new Date(x.created_at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }) + (x.sec ? ' · ' + x.sec + '초' : '');
+      info.append(t, m);
+      const pl = document.createElement('button'); pl.type = 'button'; pl.className = 'bgo'; pl.textContent = '▶ 보기';
+      pl.onclick = () => view(x);
+      info.onclick = () => view(x);
+      it.append(info, pl);
+      if (x.author === api.me() || api.isOwner()) {
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'bdel'; del.textContent = '삭제';
+        del.onclick = async () => {
+          if (!confirm(`'${x.title}' 을(를) 지울까요?`)) return;
+          try { await api.call('board_delete', { p_id: x.id }); if (curId === x.id) curId = null; loadList(); } catch (e) { api.toast('삭제 실패'); }
+        };
+        it.append(del);
       }
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name;
-      document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    };
-    mr.start();
-    play(() => setTimeout(() => mr.stop(), 200));
+      el.append(it);
+    });
+  }
+  async function view(x) {
+    if (rec || playing) return;
+    if (fresh && !confirm('방금 녹화한 건 저장 안 했어요. 그래도 다른 걸 볼까요?')) return;
+    try {
+      const d = await api.call('board_get', { p_id: x.id });
+      const fr = decode(d || {}); if (fr.length < 2) return api.toast('움직임이 없어요');
+      frames = fr; curId = x.id; fresh = false; showOpp = fr[0].opp;
+      box.querySelector('.bwrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      renderList(); play();
+    } catch (e) { api.toast('불러오기 실패'); }
   }
 
   /* ---------- 화면 ---------- */
@@ -195,12 +255,13 @@
       <div class="bbtns">
         <button type="button" class="bRec">⏺ 녹화</button>
         <button type="button" class="bPlay">▶ 재생</button>
-        <button type="button" class="bSave">💾 영상 저장</button>
+        <button type="button" class="bSave">📌 저장</button>
       </div>
       <div class="bbtns sub">
         <button type="button" class="bReset">🔄 처음 자리</button>
         <button type="button" class="bOpp">상대 숨기기</button>
-      </div></div></div></div>`;
+      </div></div></div>
+      <div class="blist"></div></div>`;
     document.body.append(box);
     cv = box.querySelector('canvas'); ctx = cv.getContext('2d');
     cv.addEventListener('pointerdown', down);
@@ -211,7 +272,7 @@
     box.querySelector('.bRec').onclick = () => (rec ? stopRec() : startRec());
     box.querySelector('.bPlay').onclick = () => play();
     box.querySelector('.bSave').onclick = save;
-    box.querySelector('.bReset').onclick = () => { reset(); frames = null; paint(); setBtn(); };
+    box.querySelector('.bReset').onclick = () => { reset(); frames = null; fresh = false; curId = null; paint(); setBtn(); if (saved.length) renderList(); };
     box.querySelector('.bOpp').onclick = () => { showOpp = !showOpp; paint(); setBtn(); };
     // 코트 그림 (팀전술과 같은 그림)
     if (window.Tactics && Tactics.courtSvg) {
@@ -219,7 +280,7 @@
       img.onload = () => { court = img; paint(); };
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(Tactics.courtSvg()));
     }
-    try { const f = JSON.parse(localStorage.getItem('board2k') || 'null'); if (Array.isArray(f) && f.length > 1) frames = f; } catch (e) {}
+    try { const d = JSON.parse(localStorage.getItem('board2k') || 'null'); if (d && d.f) { const f = decode(d); if (f.length > 1) frames = f; } } catch (e) {}
   }
   // 화면에 맞게 코트 크기 (가로 화면이면 버튼은 오른쪽)
   function fit() {
@@ -228,15 +289,18 @@
     box.classList.toggle('land', land);
     const wrap = box.querySelector('.bwrap').clientWidth;
     const availW = land ? wrap - 190 : wrap;
-    const availH = innerHeight - (land ? 80 : 250);
+    const availH = innerHeight - (land ? 80 : 270);
     const w = Math.max(200, Math.min(availW, availH * W / H));
     cv.style.width = w + 'px'; cv.style.height = (w * H / W) + 'px';
   }
   addEventListener('resize', () => setTimeout(fit, 60));
-  function open() {
+  // opts: { call(fn, body), me(), isOwner(), toast(msg) } — 앱에서 넘겨줘요
+  function open(opts) {
+    if (opts) api = opts;
     if (!box) { showOpp = true; reset(); build(); }
     box.classList.remove('hide'); document.body.classList.add('noscroll');
-    setBtn(); fit(); paint();
+    box.scrollTop = 0;
+    setBtn(); fit(); paint(); loadList();
   }
   function close() {
     if (rec) stopRec();
