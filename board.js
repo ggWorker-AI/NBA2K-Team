@@ -82,7 +82,13 @@
     const r = cv.getBoundingClientRect();
     return [(e.clientX - r.left) / r.width * W - OX, (e.clientY - r.top) / r.height * H];
   }
-  let lastTap = null, closing = false;
+  let lastTap = null, closing = false, stopPlay = null;
+  // 공 바로 옆 선수가 공 가진 사람
+  function nearHolder() {
+    let best = null, bd = 24;
+    for (const k of ids()) { const d = Math.hypot(pos.ball[0] - pos[k][0], pos.ball[1] - pos[k][1]); if (d < bd) { bd = d; best = k; } }
+    return best;
+  }
   function down(e) {
     if (playing) return;
     const p = pt(e);
@@ -126,9 +132,11 @@
     q('.bRec').textContent = rec ? '⏹ 녹화 끝' : '⏺ 녹화';
     q('.bRec').classList.toggle('on', !!rec);
     box.classList.toggle('recing', !!rec);
-    q('.bPlay').disabled = !frames || frames.length < 2 || !!rec || !!playing;
+    q('.bPlay').textContent = playing ? '⏹ 정지' : '▶ 재생';
+    q('.bPlay').classList.toggle('stop', !!playing);
+    q('.bPlay').disabled = !playing && (!frames || frames.length < 2 || !!rec);
     q('.bSave').disabled = !fresh || !frames || frames.length < 2 || !!rec || !!playing;
-    q('.bReset').disabled = q('.bOpp').disabled = !!rec || !!playing;
+    q('.bOpp').disabled = !!rec || !!playing;
     q('.bOpp').textContent = showOpp ? '상대 숨기기' : '상대 보이기';
     q('.bHint').textContent = rec ? '녹화 중… 선수·공을 움직이세요 (최대 ' + MAX_SEC + '초)'
       : playing ? '재생 중…' : fresh ? '저장 안 했어요 · 📌 저장을 누르면 아래 목록에 올라가요'
@@ -171,7 +179,14 @@
     const end = frames[frames.length - 1].t, HOLD = 900;
     const trails = {};
     for (const id in frames[0].pos) trails[id] = [frames[0].pos[id]];
-    let k = 0, t0 = performance.now();
+    let k = 0, t0 = performance.now(), cur = frames[0], tr = trails;
+    // 멈추면 그 자리에서 멈춰요 (지나온 길은 남김)
+    const finish = (st, trl) => {
+      cancelAnimationFrame(raf); playing = false; stopPlay = null;
+      pos = JSON.parse(JSON.stringify(st.pos)); showOpp = st.opp; lastTrails = trl;
+      holder = nearHolder(); setBtn(); paint();
+    };
+    stopPlay = () => finish(cur, tr);
     const tick = now => {
       const t = now - t0;
       while (k < frames.length - 1 && frames[k + 1].t <= t) {
@@ -182,18 +197,12 @@
       // 사이 프레임은 부드럽게 이어서
       const a = frames[k], b = frames[Math.min(k + 1, frames.length - 1)];
       const u = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 0;
-      const cur = { pos: {}, opp: a.opp };
+      cur = { pos: {}, opp: a.opp };
       for (const id in a.pos) cur.pos[id] = [a.pos[id][0] + (b.pos[id][0] - a.pos[id][0]) * u, a.pos[id][1] + (b.pos[id][1] - a.pos[id][1]) * u];
-      const tr = {}; for (const id in trails) tr[id] = [...trails[id], cur.pos[id]];
+      tr = {}; for (const id in trails) tr[id] = [...trails[id], cur.pos[id]];
       draw(cur, tr);
       if (t < end + HOLD) raf = requestAnimationFrame(tick);
-      else {
-        playing = false;
-        const last = frames[frames.length - 1];
-        pos = JSON.parse(JSON.stringify(last.pos)); showOpp = last.opp; lastTrails = trails;
-        setBtn(); paint();
-        if (onDone) onDone();
-      }
+      else { finish(frames[frames.length - 1], trails); if (onDone) onDone(); }
     };
     raf = requestAnimationFrame(tick);
   }
@@ -268,7 +277,7 @@
         <button type="button" class="bSave">📌 저장</button>
       </div>
       <div class="bbtns sub">
-        <button type="button" class="bReset">🔄 처음 자리</button>
+        <button type="button" class="bReset">🔄 리셋</button>
         <button type="button" class="bOpp">상대 숨기기</button>
       </div></div></div>
       <div class="blist"></div></div>`;
@@ -279,10 +288,16 @@
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', up);
     box.querySelector('.bClose').onclick = close;
-    box.querySelector('.bRec').onclick = () => (rec ? stopRec() : startRec());
-    box.querySelector('.bPlay').onclick = () => play();
+    box.querySelector('.bRec').onclick = () => { if (playing && stopPlay) stopPlay(); rec ? stopRec() : startRec(); };
+    box.querySelector('.bPlay').onclick = () => (playing ? stopPlay && stopPlay() : play());
     box.querySelector('.bSave').onclick = save;
-    box.querySelector('.bReset').onclick = () => { reset(); frames = null; fresh = false; curId = null; paint(); setBtn(); if (saved.length) renderList(); };
+    // 리셋: 녹화·재생 중이어도 다 멈추고 처음 자리로 (저장 안 함)
+    box.querySelector('.bReset').onclick = () => {
+      if (rec) { closing = true; stopRec(); closing = false; }
+      if (playing && stopPlay) stopPlay();
+      cancelAnimationFrame(raf); playing = false; drag = null;
+      reset(); frames = null; fresh = false; curId = null; paint(); setBtn(); if (saved.length) renderList();
+    };
     box.querySelector('.bOpp').onclick = () => { showOpp = !showOpp; paint(); setBtn(); };
     // 코트 그림 (팀전술과 같은 그림)
     if (window.Tactics && Tactics.courtSvg) {
@@ -314,6 +329,7 @@
   }
   function close() {
     if (rec) { closing = true; stopRec(); closing = false; }
+    if (playing && stopPlay) stopPlay();
     cancelAnimationFrame(raf); playing = false;
     box.classList.add('hide'); document.body.classList.remove('noscroll');
   }
