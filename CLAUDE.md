@@ -36,6 +36,7 @@
   19. `19_vote_counts.sql` — 팀명 투표 기간이 되면 모두에게 이름별 득표 수 보이기 (누가 뭘 골랐는지는 비공개). 투표 안 한 사람은 접속 시 투표 팝업 (실행됨)
   20. `20_review_team.sql` — 복기 "팀 전체": review_notes.role 0 + cat(atk 공격 / def 수비), review_add 에 p_cat. 팀 전체 피드백은 모든 사람 개인 화면과 알림(review_unseen)에 같이 (실행됨)
   21. `21_boards.sql` — 전술보드 저장 boards(title, data={v,opp,f:[[ms,x,y…]]} 50ms 간격 좌표, author). 로그인한 팀원만 board_list·board_get, board_save, board_delete(올린 사람 또는 구단주) (실행됨)
+  22. `22_youtube_now.sql` — 지금 라이브 감지: 2분마다 채널 /streams 페이지에서 LIVE 배지 영상 찾기(yt_live_check, RSS 막혀도 동작) → yt_config.live_id, videos 에도 바로 넣음. 앱은 yt_now() 로 읽어서 라이브 탭 맨 위 플레이어·목록에 "● 방송 중" (실행됨)
 - 팀명이 결정되면 접속 시 축하 팝업(#cele, 기기마다 한 번, localStorage `cele2k:<이벤트 id>`). LOOP·AURA·Synergy·Homies 는 전용 아이콘·바탕, 그 밖의 이름은 기본(파랑+농구공).
 - 팀전술 수비: 픽 대응·2-3 존은 지웠고, 로테이션 6개(리버스~하이퍼)가 각각 맨 위 버튼이에요.
 - 복기하기 화면: 맨 왼쪽 "팀 전체" 탭(보라, 아래 공격·수비 버튼) + 포지션 탭 → 사람 버튼(맨 앞 "PG 공통" 등, 누르면 펼침) → 피드백 등록(위에서 고른 사람에게) → 목록. 공통 피드백은 target 이 null 이고 그 포지션 모든 사람 목록에 같이 보여요(보라 캡슐). 사람 화면에는 팀 전체 피드백도 같이. 사진 올리기 칸은 뺐어요(유튜브 구간만).
