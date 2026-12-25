@@ -392,6 +392,14 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 #tboard .binfo small{color:#9fb0cf;font-size:12px}
 #tboard .bgo{border:0;border-radius:999px;background:#fff;color:var(--ink);font:700 13px "Noto Sans KR",sans-serif;padding:7px 12px}
 #tboard .bdel{border:0;background:none;color:#ff8a80;font-size:12px;padding:4px}
+#tboard .bdel.bed{color:#8fb4ff}
+#tboard .bedit{display:flex;align-items:center;gap:6px;background:#ffe06622;border:1px solid #ffe06688;border-radius:12px;padding:6px 8px}
+#tboard .bedit.hide{display:none}
+#tboard .bedit span{color:#ffe066;font-weight:700;font-size:13px;white-space:nowrap}
+#tboard .bedit input{flex:1;min-width:0;border:0;border-radius:8px;padding:8px 10px;font:600 14px "Noto Sans KR",sans-serif;margin:0}
+#tboard .bedit button{border:0;border-radius:8px;padding:8px 10px;font:700 13px "Noto Sans KR",sans-serif;white-space:nowrap}
+#tboard .beSave{background:#ffe066;color:#1d2433}
+#tboard .beCancel{background:#ffffff26;color:#fff}
 #tboard .bhead{display:flex;align-items:center;gap:10px;color:#fff;font-size:22px}
 #tboard .bhead .bico{font-size:28px;vertical-align:-3px}
 #tboard .bhead b{white-space:nowrap}
@@ -2139,7 +2147,7 @@ loadTeamName();
 setInterval(() => { if (!document.hidden && me && !$('viewToday').classList.contains('hide')) refresh(); }, 30000);
 </script>
 <script src="tactics.js?v=20261229"></script>
-<script src="board.js?v=20261234"></script>
+<script src="board.js?v=20261235"></script>
 <script>document.getElementById('boardBtn').onclick = () => window.Board && Board.open({ call, me: () => me, isOwner, toast });</script>
 <script>
 // 타이틀 누르면 팀 기조 (바깥 누르면 닫힘)

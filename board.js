@@ -10,7 +10,8 @@
   };
   const MAX_SEC = 60;
   let box, cv, ctx, court, pos, holder, showOpp, drag, rec, frames, playing, raf, lastTrails;
-  let api = null, saved = [], curId = null, fresh = false;   // fresh = 방금 녹화해서 아직 저장 안 함
+  let api = null, saved = [], curId = null, fresh = false;
+  let edit = null;   // 편집 중 {id, changed: 다시 녹화했는지}   // fresh = 방금 녹화해서 아직 저장 안 함
   const KEYS = ['b1', 'b2', 'b3', 'b4', 'b5', 'r1', 'r2', 'r3', 'r4', 'r5', 'ball'];
   // 저장 형식: { v:1, opp, f:[[ms, x,y, x,y, ...(KEYS 순서)]] } · 50ms마다 하나, 정수 좌표
   function encode(fr) {
@@ -139,7 +140,9 @@
     q('.bOpp').disabled = !!rec || !!playing;
     q('.bOpp').textContent = showOpp ? '상대 숨기기' : '상대 보이기';
     q('.bHint').textContent = rec ? '녹화 중… 선수·공을 움직이세요 (최대 ' + MAX_SEC + '초)'
-      : playing ? '재생 중…' : fresh ? '저장 안 했어요 · 📌 저장을 누르면 아래 목록에 올라가요'
+      : playing ? '재생 중…'
+      : edit ? (edit.changed ? '새로 녹화했어요 · 💾 저장하면 움직임이 바뀌어요' : '편집 중 · 제목만 바꾸거나, 선수 놓고 다시 녹화하면 움직임이 바뀌어요')
+      : fresh ? '저장 안 했어요 · 📌 저장을 누르면 아래 목록에 올라가요'
       : frames && frames.length > 1 ? '▶ 재생으로 다시 보기 · 아래 목록에서 다른 전술 보기'
       : '선수와 공을 손가락으로 옮겨요 · 공을 선수 옆에 놓으면 같이 움직여요';
   }
@@ -170,6 +173,7 @@
     fresh = frames.length > 1; curId = null;
     try { localStorage.setItem('board2k', JSON.stringify(encode(frames))); } catch (e) {}
     setBtn(); if (saved.length) renderList();
+    if (edit) { if (frames.length > 1) edit.changed = true; fresh = false; curId = edit.id; setBtn(); return; }
     if (fresh && api && !closing) setTimeout(save, 80);   // 녹화 끝나면 바로 이름 묻고 저장
   }
   // 녹화한 걸 다시 그리기 (onDone: 끝나면)
@@ -242,6 +246,9 @@
       info.onclick = () => view(x);
       it.append(info, pl);
       if (x.author === api.me() || api.isOwner()) {
+        const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'bdel bed'; ed.textContent = '편집';
+        ed.onclick = () => startEdit(x);
+        it.append(ed);
         const del = document.createElement('button'); del.type = 'button'; del.className = 'bdel'; del.textContent = '삭제';
         del.onclick = async () => {
           if (!confirm(`'${x.title}' 을(를) 지울까요?`)) return;
@@ -252,8 +259,39 @@
       el.append(it);
     });
   }
+  // 편집: 불러와서 처음 자리에 놓고, 제목 고치기 / 다시 녹화
+  async function startEdit(x) {
+    if (rec) return;
+    if (playing && stopPlay) stopPlay();
+    if (fresh && !confirm('방금 녹화한 건 저장 안 했어요. 그래도 편집할까요?')) return;
+    try {
+      const d = await api.call('board_get', { p_id: x.id });
+      const fr = decode(d || {}); if (fr.length < 2) return api.toast('움직임이 없어요');
+      frames = fr; curId = x.id; fresh = false; showOpp = fr[0].opp;
+      pos = JSON.parse(JSON.stringify(fr[0].pos)); holder = nearHolder(); lastTrails = null;
+      edit = { id: x.id, changed: false };
+      const bar = box.querySelector('.bedit'); bar.classList.remove('hide');
+      bar.querySelector('input').value = x.title;
+      renderList(); setBtn(); paint();
+    } catch (e) { api.toast('불러오기 실패'); }
+  }
+  function endEdit() { edit = null; box.querySelector('.bedit').classList.add('hide'); setBtn(); renderList(); }
+  async function saveEdit() {
+    const title = box.querySelector('.bedit input').value.trim();
+    if (!title) return api.toast('제목을 적어주세요');
+    if (rec) stopRec();
+    const b = box.querySelector('.beSave'); b.disabled = true;
+    try {
+      await api.call('board_update', { p_id: edit.id, p_title: title.slice(0, 40), p_data: edit.changed && frames && frames.length > 1 ? encode(frames) : null });
+      api.toast(edit.changed ? '제목·움직임 저장했어요' : '제목 바꿨어요');
+      endEdit(); loadList();
+    } catch (e) { api.toast('저장 실패: ' + (e.message || e)); }
+    b.disabled = false;
+  }
   async function view(x) {
     if (rec || playing) return;
+    if (edit && edit.id !== x.id && !confirm('편집 중이에요. 저장 안 하고 다른 걸 볼까요?')) return;
+    if (edit && edit.id !== x.id) endEdit();
     if (fresh && !confirm('방금 녹화한 건 저장 안 했어요. 그래도 다른 걸 볼까요?')) return;
     try {
       const d = await api.call('board_get', { p_id: x.id });
@@ -269,6 +307,7 @@
     box = document.createElement('div'); box.id = 'tboard'; box.className = 'hide';
     box.innerHTML = `<div class="bwrap">
       <div class="bhead"><b><span class="bico">🎯</span> 전술보드</b><small class="btip">코트 두 번 톡 = 녹화</small><span class="bTimer"></span><button type="button" class="bClose" aria-label="닫기">✕</button></div>
+      <div class="bedit hide"><span>✏️ 편집</span><input maxlength="40" placeholder="전술 이름"><button type="button" class="beSave">💾 저장</button><button type="button" class="beCancel">취소</button></div>
       <div class="bmain"><canvas width="1056" height="800" aria-label="전술보드 코트"></canvas>
       <div class="bside"><div class="bHint"></div>
       <div class="bbtns">
@@ -288,6 +327,8 @@
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', up);
     box.querySelector('.bClose').onclick = close;
+    box.querySelector('.beSave').onclick = saveEdit;
+    box.querySelector('.beCancel').onclick = () => { if (edit.changed && !confirm('다시 녹화한 건 버릴까요?')) return; endEdit(); };
     box.querySelector('.bRec').onclick = () => { if (playing && stopPlay) stopPlay(); rec ? stopRec() : startRec(); };
     box.querySelector('.bPlay').onclick = () => (playing ? stopPlay && stopPlay() : play());
     box.querySelector('.bSave').onclick = save;
