@@ -143,8 +143,8 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .rpeople{margin:-2px 0 12px}
 .rpeople button{position:relative}
 .rpeople .dot{position:absolute;right:2px;bottom:2px;width:11px;height:11px;border-radius:50%;background:#e5322d;border:2px solid #fff}
-.rpeople button.common{background:#fff3ea;border-color:#f6b48c;color:#c4500f}
-.rpeople button.common.on{background:var(--ball);border-color:var(--ball);color:#fff}
+.rpeople button.common{background:#f4efff;border-color:#c9b5f2;color:#6a3fc7}
+.rpeople button.common.on{background:#7b4fd6;border-color:#7b4fd6;color:#fff}
 .rform h2 small{font-size:13px;font-weight:400;color:var(--mute)}
 .rform h2{margin-bottom:10px}
 #viewReview .rform textarea{min-height:84px;margin-bottom:8px}
@@ -152,6 +152,19 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .rclhint{font-size:12px;color:var(--mute);min-height:6px;margin:4px 2px 8px}
 .rclhint.ok{color:var(--ok);font-weight:700}.rclhint.bad{color:var(--no)}
 .rto{background:var(--ball);color:#fff;font-weight:700;font-size:12px;border-radius:999px;padding:2px 8px}
+.rto.cm{background:#7b4fd6}
+.rcat{font-weight:700;font-size:12px;border-radius:999px;padding:2px 8px;color:#fff}
+.rcat.atk{background:#e0503a}.rcat.def{background:#2a56c6}
+/* 팀 전체 탭 (포지션 왼쪽) */
+.rtabs button.team{flex:1.25;border-color:#c9b5f2;background:#f4efff;color:#6a3fc7}
+.rtabs button.team b{font-size:14px;white-space:nowrap}
+.rtabs button.team.on{background:#7b4fd6;border-color:#7b4fd6;color:#fff}
+.rcatseg{display:flex;gap:8px;margin-bottom:8px}
+.rcatseg button{flex:1;border:2px solid var(--line);background:#fff;border-radius:10px;padding:10px 0;font:700 15px "Noto Sans KR",sans-serif;color:var(--mute)}
+.rcatseg button.atk.on{border-color:#e0503a;background:#e0503a14;color:#c23a25}
+.rcatseg button.def.on{border-color:#2a56c6;background:#2a56c614;color:#2a56c6}
+.rpeople button.cat{background:#fff}
+.rpeople button.cat.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .rlabel{font-weight:700;font-size:14px;color:var(--ink);margin:4px 0 8px}
 #viewReview textarea{min-height:110px;margin-bottom:10px}
 .pro{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:#fff}
@@ -505,6 +518,7 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
     <div class="chips rpeople" id="rpeople"></div>
     <div class="card rform">
       <h2 id="rFormT">✍️ 피드백 등록</h2>
+      <div class="rcatseg hide" id="rCatSeg"><button type="button" class="atk" data-c="atk">⚔️ 공격</button><button type="button" class="def" data-c="def">🛡️ 수비</button></div>
       <textarea id="rBody" maxlength="1000" placeholder="존중하는 말투로, 솔직하게 😊"></textarea>
       <input id="rClipUrl" type="url" inputmode="url" placeholder="🎬 유튜브 링크 (선택) · 시작 시간부터 8초 반복">
       <div class="rclhint" id="rClipHint"></div>
@@ -593,7 +607,7 @@ function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const isOwner = () => owner;
-const RN = { 1: 'PG', 2: 'SG', 3: 'SF', 4: 'PF', 5: 'C' };
+const RN = { 0: '팀 전체', 1: 'PG', 2: 'SG', 3: 'SF', 4: 'PF', 5: 'C' };
 
 /* ---------- 로그인 (이름 + PIN) ---------- */
 function saveAuth() { try { localStorage.setItem('auth2k', JSON.stringify({ name: me, token, owner })); } catch (e) {} }
@@ -627,13 +641,18 @@ async function reviewNotice() {
   const box = $('rnList'); box.textContent = '';
   list.slice(0, 4).forEach(x => {
     const it = el('div', 'ni'), m = el('div', 'nm');
-    m.append(el('b', '', x.target ? RN[x.role] : RN[x.role] + ' 공통'), ' · ' + x.author + '님이 남김');
+    m.append(el('b', '', x.role === 0 ? '팀 전체' + (RCAT[x.cat] ? ' · ' + RCAT[x.cat] : '') : x.target ? RN[x.role] : RN[x.role] + ' 공통'), ' · ' + x.author + '님이 남김');
     it.append(m, el('div', 'nb', x.body)); box.append(it);
   });
   if (list.length > 4) box.append(el('div', 'nmore', '외 ' + (list.length - 4) + '개 더'));
   const done = () => { $('rnotice').classList.add('hide'); call('review_seen_ack').catch(() => {}); };
   $('rnClose').onclick = done;
-  $('rnGo').onclick = () => { done(); rRole = list[0].role; rPerson = me; rPickWho = ''; tab('review'); };
+  $('rnGo').onclick = () => {
+    done();
+    const mine = (roster.find(x => x.name === me) || {}).roles || [];
+    const n = list.find(x => x.role !== 0);   // 팀 전체는 내 화면 어디서든 보이니까 포지션 쪽으로
+    rRole = n ? n.role : (mine[0] || 0); rPerson = me; rPickWho = ''; tab('review');
+  };
   $('rnotice').classList.remove('hide');
 }
 async function showLogin() {
@@ -950,6 +969,8 @@ const ytId = u => { const m = u.match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/
 const rNewKey = () => 'rnew2k:' + me;
 const rNewGet = () => { try { return JSON.parse(localStorage.getItem(rNewKey()) || '[]'); } catch (e) { return []; } };
 const rNewSet = a => { try { localStorage.setItem(rNewKey(), JSON.stringify(a)); } catch (e) {} };
+const RCAT = { atk: '⚔️ 공격', def: '🛡️ 수비' };
+let rCat = '', rTeamF = '';   // 팀 전체: 등록할 카테고리, 보기 필터('' = 전체)
 let rNotes = [], rRole = 1, rPerson = '', rPickRole = 1, rPickWho = '';
 // 복기 탭을 열면 내 포지션의 내 복기를 먼저 (새 피드백 있는 포지션 우선, 없으면 내 첫 롤)
 let rAuto = false;
@@ -982,12 +1003,15 @@ function rPeople(role) {
 }
 function renderReview() {
   const tabsEl = $('rtabs'); tabsEl.textContent = '';
-  for (let r = 1; r <= 5; r++) {
-    const b = el('button', r === rRole ? 'on' : ''); b.type = 'button';
+  for (let r = 0; r <= 5; r++) {   // 0 = 팀 전체
+    const b = el('button', (r === rRole ? 'on' : '') + (r === 0 ? ' team' : '')); b.type = 'button';
     b.append(el('b', '', RN[r]));
     b.onclick = () => { rRole = r; rPerson = ''; rPickRole = r; rPickWho = ''; renderReview(); };
     tabsEl.append(b);
   }
+  $('rCatSeg').classList.toggle('hide', rRole !== 0);
+  $('rCatSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.c === rCat));
+  if (rRole === 0) return renderTeamReview();
   // 사람별 버튼
   const roleNotes = rNotes.filter(x => x.role === rRole);
   const pp = $('rpeople'); pp.textContent = '';
@@ -997,24 +1021,52 @@ function renderReview() {
   const common = RN[rRole] + ' 공통';
   // 내가 지금 내 피드백을 펼쳐 보고 있으면 이 포지션의 새 표시는 확인한 걸로
   let nw = me ? rNewGet() : [];
-  if (me && rPerson === me && nw.some(o => o.role === rRole)) { nw = nw.filter(o => o.role !== rRole); rNewSet(nw); }
+  // (팀 전체 피드백은 내 화면 어디서든 같이 보이니까 같이 확인 처리)
+  if (me && rPerson === me && nw.some(o => o.role === rRole || o.role === 0)) { nw = nw.filter(o => o.role !== rRole && o.role !== 0); rNewSet(nw); }
   [['*', common], ...people.map(nm => [nm, nm])].forEach(([k, label]) => {
     const b = el('button', (k === rPerson ? 'on' : '') + (k === '*' ? ' common' : ''), label); b.type = 'button';
-    if (k === me && nw.some(o => o.role === rRole && rNotes.some(x => x.id === o.id))) b.append(el('span', 'dot'));
+    if (k === me && nw.some(o => (o.role === rRole || o.role === 0) && rNotes.some(x => x.id === o.id))) b.append(el('span', 'dot'));
     b.onclick = () => { rPerson = rPerson === k ? '' : k; renderReview(); };
     pp.append(b);
   });
   $('rcard').classList.toggle('hide', !rPerson);
   $('rTitle').textContent = RN[rRole] + ' · ' + (rPerson === '*' ? '공통' : rPerson) + ' 피드백';
   // 사람 화면에는 그 포지션 공통 피드백도 같이 보여요
-  const list = roleNotes.filter(x => rPerson === '*' ? !x.target : (x.target === rPerson || !x.target));
+  // 사람 화면에는 그 포지션 공통 + 팀 전체 피드백도 같이 (최신순)
+  const list = rPerson === '*' ? roleNotes.filter(x => !x.target)
+    : rNotes.filter(x => (x.role === rRole && (x.target === rPerson || !x.target)) || x.role === 0).sort((a, b) => b.id - a.id);
+  renderRList(list);
+  // 등록: 위에서 고른 사람(또는 공통)에게
+  rPickRole = rRole; rPickWho = rPerson;
+  const ft = $('rFormT'); ft.textContent = '✍️ ';
+  if (rPerson) ft.append(rPerson === '*' ? common + ' 피드백 등록' : rPerson + '님에게 피드백');
+  else ft.append('피드백 등록 ', el('small', '', '위에서 받을 사람을 골라주세요'));
+}
+// 팀 전체: 사람 대신 카테고리 버튼(전체·공격·수비), 목록은 늘 펼쳐서
+function renderTeamReview() {
+  const all = rNotes.filter(x => x.role === 0);
+  const pp = $('rpeople'); pp.textContent = '';
+  // 공격·수비 버튼: 누르면 그것만 보기 + 등록 카테고리도 같이, 다시 누르면 전부 보기
+  [['atk', RCAT.atk], ['def', RCAT.def]].forEach(([k, label]) => {
+    const b = el('button', 'cat' + (k === rTeamF ? ' on' : ''), label); b.type = 'button';
+    b.onclick = () => { rTeamF = rTeamF === k ? '' : k; if (rTeamF) rCat = rTeamF; renderReview(); };
+    pp.append(b);
+  });
+  rPickRole = 0; rPickWho = '*';
+  $('rFormT').textContent = '✍️ 팀 전체 피드백 등록';
+  $('rcard').classList.remove('hide');
+  $('rTitle').textContent = '팀 전체 · ' + (rTeamF ? RCAT[rTeamF] : '공통') + ' 피드백';
+  renderRList(all.filter(x => !rTeamF || x.cat === rTeamF));
+}
+function renderRList(list) {
   $('rcount').textContent = list.length ? list.length + '개' : '';
   const box = $('rlist'); box.textContent = '';
   if (!list.length) box.append(el('div', 'empty', '아직 피드백이 없어요. 위에서 등록해 보세요.'));
   list.forEach(x => {
     const row = el('div', 'rnote' + (x.body.startsWith('★') ? ' star' : ''));
     const meta = el('div', 'rmeta');
-    meta.append(el('span', 'rto', '→ ' + (x.target || RN[x.role] + ' 공통')));
+    if (x.role === 0) { meta.append(el('span', 'rto cm', '팀 전체')); if (RCAT[x.cat]) meta.append(el('span', 'rcat ' + x.cat, RCAT[x.cat])); }
+    else meta.append(el('span', 'rto' + (x.target ? '' : ' cm'), '→ ' + (x.target || RN[x.role] + ' 공통')));
     meta.append(el('span', '', x.author + ' · ' + new Date(x.created_at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' })));
     if (x.author === me || isOwner()) {
       const d = el('button', 'del', '삭제'); d.type = 'button';
@@ -1061,11 +1113,6 @@ function renderReview() {
     }
     box.append(row);
   });
-  // 등록: 위에서 고른 사람(또는 공통)에게
-  rPickRole = rRole; rPickWho = rPerson;
-  const ft = $('rFormT'); ft.textContent = '✍️ ';
-  if (rPerson) ft.append(rPerson === '*' ? common + ' 피드백 등록' : rPerson + '님에게 피드백');
-  else ft.append('피드백 등록 ', el('small', '', '위에서 받을 사람을 골라주세요'));
 }
 const photoCache = new Map();
 async function loadPhoto(pid, im) {
@@ -1160,18 +1207,20 @@ function openLbox(list, i) {
   lb.querySelector('.lq').onclick = () => { i = (i + 1) % list.length; show(); };
   show(); lb.classList.add('on');
 }
+$('rCatSeg').onclick = e => { const c = e.target.closest('button'); if (!c) return; rCat = rCat === c.dataset.c ? '' : c.dataset.c; renderReview(); };
 $('rSend').onclick = async () => {
   const body = $('rBody').value.trim(), clip = linkClip($('rClipUrl').value);
+  if (rRole === 0 && !rCat) return toast('⚔️ 공격 / 🛡️ 수비 중에 골라주세요');
   if (!rPickWho) return toast('위에서 받을 사람(또는 공통)을 먼저 골라주세요', 3000);
   if (clip && clip.bad) return toast('유튜브 링크를 확인해주세요');
   if (!body && !clip) return toast('내용을 적거나 유튜브 링크를 넣어주세요');
   $('rSend').disabled = true;
   try {
     const who = rPickWho === '*' ? null : rPickWho;
-    const nid = await call('review_add', { p_role: rRole, p_body: body || '🎬 영상', p_target: who });
+    const nid = await call('review_add', rRole === 0 ? { p_role: 0, p_body: body || '🎬 영상', p_target: null, p_cat: rCat } : { p_role: rRole, p_body: body || '🎬 영상', p_target: who });
     let bad = false;
     if (clip) { try { await call('review_clip_add', { p_note: nid, p_video: clip.v, p_start: clip.s, p_dur: clip.d }); } catch (e) { bad = true; } }
-    $('rBody').value = ''; $('rClipUrl').value = ''; $('rClipUrl').oninput(); rPerson = rPickWho;
+    $('rBody').value = ''; $('rClipUrl').value = ''; $('rClipUrl').oninput(); rPerson = rPickWho; if (rRole === 0) rCat = '';
     toast(bad ? '글은 남겼지만 영상은 못 붙였어요' : (who ? who + '님' : RN[rRole] + ' 공통') + ' 피드백을 남겼어요', bad ? 4000 : 2200);
     loadReview();
   } catch (e) { fail(e, '등록 실패'); }
