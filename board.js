@@ -82,7 +82,7 @@
     const r = cv.getBoundingClientRect();
     return [(e.clientX - r.left) / r.width * W - OX, (e.clientY - r.top) / r.height * H];
   }
-  let lastTap = null;
+  let lastTap = null, closing = false;
   function down(e) {
     if (playing) return;
     const p = pt(e);
@@ -131,7 +131,7 @@
     q('.bReset').disabled = q('.bOpp').disabled = !!rec || !!playing;
     q('.bOpp').textContent = showOpp ? '상대 숨기기' : '상대 보이기';
     q('.bHint').textContent = rec ? '녹화 중… 선수·공을 움직이세요 (최대 ' + MAX_SEC + '초)'
-      : playing ? '재생 중…' : fresh ? '▶ 재생으로 확인하고 📌 저장하면 아래 목록에 올라가요'
+      : playing ? '재생 중…' : fresh ? '저장 안 했어요 · 📌 저장을 누르면 아래 목록에 올라가요'
       : frames && frames.length > 1 ? '▶ 재생으로 다시 보기 · 아래 목록에서 다른 전술 보기'
       : '선수와 공을 손가락으로 옮겨요 · 공을 선수 옆에 놓으면 같이 움직여요';
   }
@@ -162,6 +162,7 @@
     fresh = frames.length > 1; curId = null;
     try { localStorage.setItem('board2k', JSON.stringify(encode(frames))); } catch (e) {}
     setBtn(); if (saved.length) renderList();
+    if (fresh && api && !closing) setTimeout(save, 80);   // 녹화 끝나면 바로 이름 묻고 저장
   }
   // 녹화한 걸 다시 그리기 (onDone: 끝나면)
   function play(onDone) {
@@ -312,7 +313,7 @@
     setBtn(); fit(); paint(); loadList();
   }
   function close() {
-    if (rec) stopRec();
+    if (rec) { closing = true; stopRec(); closing = false; }
     cancelAnimationFrame(raf); playing = false;
     box.classList.add('hide'); document.body.classList.remove('noscroll');
   }
