@@ -217,6 +217,13 @@
       svg('path', { d: 'M0 0 L10 5 L0 10 z', fill: c }, m);
     });
   }
+  // 농구공: 주황 공 + 검은 줄(가로·세로·양옆 곡선)
+  function ballSvg(parent) {
+    const g = svg('g', {}, parent);
+    svg('circle', { r: 9, fill: '#f28c28', stroke: '#5a2a00', 'stroke-width': 1.6 }, g);
+    svg('path', { d: 'M-9 0H9M0 -9V9M-6.2 -6.5C-2.6 -2.6 -2.6 2.6 -6.2 6.5M6.2 -6.5C2.6 -2.6 2.6 2.6 6.2 6.5', fill: 'none', stroke: '#5a2a00', 'stroke-width': 1.3 }, g);
+    return g;
+  }
   const ease = u => (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   function along(pts, u) {
@@ -284,7 +291,7 @@
       t.textContent = id[1];
       nodes[id] = g;
     });
-    const ball = svg('circle', { r: 8, fill: '#f28c28', stroke: '#7a3a00', 'stroke-width': 2 }, dots);
+    const ball = ballSvg(dots);
     const HOLD = 1600;
     const total = steps.reduce((n, s) => n + s.dur, 0) + HOLD;
     let t0 = performance.now(), paused = false, pausedAt = 0, lastI = -1;
@@ -305,7 +312,7 @@
         const a = pos[s.holder], b = pos[s.pass];
         bp = k <= 0 ? [a[0] + 12, a[1] - 12] : [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
       } else { const a = pos[s.holder]; bp = [a[0] + 12, a[1] - 12]; }
-      ball.setAttribute('cx', bp[0]); ball.setAttribute('cy', bp[1]);
+      ball.setAttribute('transform', `translate(${bp[0]},${bp[1]})`);
       raf = requestAnimationFrame(frame);
     }
     function drawGuides(s) {
@@ -524,6 +531,8 @@
       noteOpts = { ...noteOpts, ...(opts || {}) };
       if (document.getElementById('tacticBody') && document.querySelector('#tacticBody .tcard')) render();
     },
-    _data: { ATTACK, DEFENSE }
+    _data: { ATTACK, DEFENSE },
+    // 전술보드에서 같은 코트 그림을 쓰려고
+    courtSvg() { const root = svg('svg', { xmlns: NS, viewBox: '-14 0 528 400', width: 1056, height: 800 }); drawCourt(root); return root; }
   };
 })();
