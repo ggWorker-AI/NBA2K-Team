@@ -374,9 +374,19 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 /* 팀전술 */
 .boardbtn{display:block;width:100%;margin:0 0 8px;padding:8px 0;border:0;border-radius:10px;background:#d63a2f;color:#fff;font:700 15px "Noto Sans KR",sans-serif;box-shadow:0 2px 0 #a3261d}
 /* 전술보드 (전체 화면) */
-#tboard{position:fixed;inset:0;z-index:920;background:#0b1630;display:flex;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top,0)) 10px 10px}
+#tboard{position:fixed;inset:0;z-index:920;background:#0b1630;display:flex;align-items:flex-start;justify-content:center;padding:calc(10px + env(safe-area-inset-top,0)) 10px 24px;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #tboard.hide{display:none}
-#tboard .bwrap{width:100%;max-width:760px;max-height:100%;display:flex;flex-direction:column;gap:8px}
+#tboard .bwrap{width:100%;max-width:760px;display:flex;flex-direction:column;gap:8px}
+#tboard .blist{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+#tboard .blh{color:#fff;font-weight:700;font-size:15px;margin-bottom:2px}
+#tboard .bempty{color:#9fb0cf;font-size:13px;background:#ffffff10;border-radius:12px;padding:14px;text-align:center}
+#tboard .bitem{display:flex;align-items:center;gap:8px;background:#ffffff14;border:1px solid #ffffff1f;border-radius:12px;padding:10px 12px}
+#tboard .bitem.on{border-color:#ff6b5e;background:#d63a2f26}
+#tboard .binfo{flex:1;min-width:0;cursor:pointer}
+#tboard .binfo b{display:block;color:#fff;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tboard .binfo small{color:#9fb0cf;font-size:12px}
+#tboard .bgo{border:0;border-radius:999px;background:#fff;color:var(--ink);font:700 13px "Noto Sans KR",sans-serif;padding:7px 12px}
+#tboard .bdel{border:0;background:none;color:#ff8a80;font-size:12px;padding:4px}
 #tboard .bhead{display:flex;align-items:center;gap:10px;color:#fff;font-size:17px}
 #tboard .bTimer{color:#ff6b5e;font-weight:700;font-size:14px}
 #tboard .bClose{margin-left:auto;background:#ffffff1f;border:0;color:#fff;width:38px;height:38px;border-radius:50%;font-size:18px}
@@ -2099,8 +2109,8 @@ loadTeamName();
 setInterval(() => { if (!document.hidden && me && !$('viewToday').classList.contains('hide')) refresh(); }, 30000);
 </script>
 <script src="tactics.js?v=20261229"></script>
-<script src="board.js?v=20261229"></script>
-<script>document.getElementById('boardBtn').onclick = () => window.Board && Board.open();</script>
+<script src="board.js?v=20261230"></script>
+<script>document.getElementById('boardBtn').onclick = () => window.Board && Board.open({ call, me: () => me, isOwner, toast });</script>
 <script>
 // 타이틀 누르면 팀 기조 (바깥 누르면 닫힘)
 document.getElementById('appTitle').addEventListener('click', () => document.getElementById('creed').classList.remove('hide'));
