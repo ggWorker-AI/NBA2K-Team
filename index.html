@@ -372,6 +372,31 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .vopt .vc.top{color:var(--ball)}
 .mi .dot{margin-left:auto;background:#d11;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 7px}
 /* 팀전술 */
+.boardbtn{display:block;width:100%;margin:0 0 8px;padding:8px 0;border:0;border-radius:10px;background:#d63a2f;color:#fff;font:700 15px "Noto Sans KR",sans-serif;box-shadow:0 2px 0 #a3261d}
+/* 전술보드 (전체 화면) */
+#tboard{position:fixed;inset:0;z-index:920;background:#0b1630;display:flex;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top,0)) 10px 10px}
+#tboard.hide{display:none}
+#tboard .bwrap{width:100%;max-width:760px;max-height:100%;display:flex;flex-direction:column;gap:8px}
+#tboard .bhead{display:flex;align-items:center;gap:10px;color:#fff;font-size:17px}
+#tboard .bTimer{color:#ff6b5e;font-weight:700;font-size:14px}
+#tboard .bClose{margin-left:auto;background:#ffffff1f;border:0;color:#fff;width:38px;height:38px;border-radius:50%;font-size:18px}
+#tboard canvas{display:block;margin:0 auto;border-radius:12px;touch-action:none;background:#d49a5a}
+#tboard .bmain{display:flex;flex-direction:column;gap:8px}
+#tboard .bside{display:flex;flex-direction:column;gap:8px}
+#tboard.land .bwrap{max-width:none}
+#tboard.land .bmain{flex-direction:row;align-items:center}
+#tboard.land .bside{width:180px;flex:none}
+#tboard.land .bbtns{flex-direction:column}
+#tboard.land .bHint{font-size:12px;text-align:left}
+#tboard .bHint{color:#b9c4dc;font-size:13px;text-align:center;min-height:18px}
+#tboard .bbtns{display:flex;gap:8px}
+#tboard .bbtns button{flex:1;border:0;border-radius:12px;padding:13px 0;font:700 15px "Noto Sans KR",sans-serif;background:#fff;color:var(--ink)}
+#tboard .bbtns button:disabled{opacity:.4}
+#tboard .bRec{background:#d63a2f!important;color:#fff!important}
+#tboard .bRec.on{animation:recblink 1s infinite}
+@keyframes recblink{50%{opacity:.6}}
+#tboard .bbtns.sub button{background:#ffffff1a;color:#fff;padding:10px 0;font-size:14px}
+body.noscroll{overflow:hidden}
 .tseg button{font-size:16px;padding:12px 0}
 .tseg button.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .tseg button{position:relative;padding-left:6px;padding-right:72px}
@@ -514,6 +539,7 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
   </section>
 
   <section id="viewTactic" class="hide">
+    <button type="button" class="boardbtn" id="boardBtn">🎯 전술보드</button>
     <div class="seg tseg" id="tacticSeg">
       <button type="button" data-side="attack" class="on">⚔️ 공격<span class="tall" role="button" aria-label="공격 전술 전체보기">전체보기</span></button>
       <button type="button" data-side="defense">🛡️ 수비<span class="tall" role="button" aria-label="수비 전술 전체보기">전체보기</span></button>
@@ -2072,7 +2098,9 @@ boot();
 loadTeamName();
 setInterval(() => { if (!document.hidden && me && !$('viewToday').classList.contains('hide')) refresh(); }, 30000);
 </script>
-<script src="tactics.js?v=20261228"></script>
+<script src="tactics.js?v=20261229"></script>
+<script src="board.js?v=20261229"></script>
+<script>document.getElementById('boardBtn').onclick = () => window.Board && Board.open();</script>
 <script>
 // 타이틀 누르면 팀 기조 (바깥 누르면 닫힘)
 document.getElementById('appTitle').addEventListener('click', () => document.getElementById('creed').classList.remove('hide'));
