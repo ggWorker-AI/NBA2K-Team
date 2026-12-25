@@ -1006,7 +1006,8 @@ function renderReview() {
   for (let r = 0; r <= 5; r++) {   // 0 = 팀 전체
     const b = el('button', (r === rRole ? 'on' : '') + (r === 0 ? ' team' : '')); b.type = 'button';
     b.append(el('b', '', RN[r]));
-    b.onclick = () => { rRole = r; rPerson = ''; rPickRole = r; rPickWho = ''; renderReview(); };
+    // 포지션 누르면: 내 포지션이면 내 페이지, 아니면 그 포지션 공통을 펼쳐서
+    b.onclick = () => { rRole = r; rPerson = r && rPeople(r).includes(me) ? me : '*'; rPickRole = r; rPickWho = ''; renderReview(); };
     tabsEl.append(b);
   }
   $('rCatSeg').classList.toggle('hide', rRole !== 0);
