@@ -3,11 +3,11 @@
    좌표는 팀전술 그림과 같아요 (가로 -14~514, 세로 0~400, 위쪽이 골대) */
 (function () {
   const W = 528, H = 400, OX = 14;              // 캔버스 = 코트 viewBox
+  // 처음 자리 (구단주가 정한 배치)
   const START = {
-    b1: [250, 322], b2: [412, 238], b3: [34, 60], b4: [466, 60], b5: [178, 182],
+    b1: [125, 342], b2: [459, 271], b3: [34, 61], b4: [467, 61], b5: [192, 290],
+    r1: [103, 61], r2: [405, 233], r3: [149, 303], r4: [220, 247], r5: [404, 63],
   };
-  const RIM = [250, 64];
-  const guard = p => { const dx = RIM[0] - p[0], dy = RIM[1] - p[1], l = Math.hypot(dx, dy) || 1, d = Math.min(30, l * .5); return [p[0] + dx / l * d, p[1] + dy / l * d]; };
   const MAX_SEC = 60;
   let box, cv, ctx, court, pos, holder, showOpp, drag, rec, frames, playing, raf, lastTrails;
   let api = null, saved = [], curId = null, fresh = false;   // fresh = 방금 녹화해서 아직 저장 안 함
@@ -29,7 +29,7 @@
 
   function reset() {
     pos = {};
-    for (const k in START) { pos[k] = [...START[k]]; pos['r' + k[1]] = guard(START[k]); }
+    for (const k in START) pos[k] = [...START[k]];
     holder = 'b1'; pos.ball = ballAt('b1');
     lastTrails = null;
   }
@@ -299,7 +299,7 @@
     box.classList.toggle('land', land);
     const wrap = box.querySelector('.bwrap').clientWidth;
     const availW = land ? wrap - 190 : wrap;
-    const availH = innerHeight - (land ? 80 : 270);
+    const availH = innerHeight - (land ? 80 : 420);   // 세로 화면: 아래 목록 자리 남기기
     const w = Math.max(200, Math.min(availW, availH * W / H));
     cv.style.width = w + 'px'; cv.style.height = (w * H / W) + 'px';
   }
