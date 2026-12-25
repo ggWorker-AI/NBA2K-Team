@@ -18,17 +18,25 @@ body{font-family:"Noto Sans KR",system-ui,sans-serif;background:var(--bg);color:
 #appTitle::after{content:" ⓘ";font-size:.5em;vertical-align:middle;opacity:.6}
 #rnotice{position:fixed;inset:0;z-index:910;background:#0b16309c;display:flex;align-items:center;justify-content:center;padding:16px}
 #rnotice.hide{display:none}
-#rnotice .nbox{background:#fff;border-radius:18px;width:100%;max-width:420px;max-height:80vh;overflow-y:auto;padding:20px;box-shadow:0 12px 40px #0006;animation:cpop .2s ease-out}
-#rnotice h3{margin:0 0 12px;font-size:18px;color:var(--ink)}
-#rnotice .ni{border-top:1px solid var(--line);padding:9px 0}
-#rnotice .ni:first-child{border-top:0;padding-top:0}
-#rnotice .nm{font-size:12px;color:var(--mute);margin-bottom:3px}
-#rnotice .nm b{color:var(--ball)}
-#rnotice .nb{font-size:15px;line-height:1.5;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#rnotice .nmore{font-size:13px;color:var(--mute);margin-top:6px}
-#rnotice .nbtns{display:flex;gap:8px;margin-top:16px}
-#rnotice .nbtns button{flex:1;padding:12px;border-radius:10px;font:700 15px "Noto Sans KR",sans-serif}
+#rnotice .nbox{background:#fff;border-radius:20px;width:100%;max-width:420px;max-height:84vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 14px 44px #0007;animation:cpop .2s ease-out}
+#rnotice .nhead{background:var(--ink);color:#fff;padding:16px 18px 14px;display:flex;align-items:center;gap:10px}
+#rnotice .nhead .ic{font-size:26px}
+#rnotice h3{margin:0;font-size:18px;color:#fff}
+#rnotice .nhead small{display:block;font-size:12px;color:#b9c4dc;font-weight:400;margin-top:2px}
+#rnotice .ncnt{margin-left:auto;background:var(--ball);color:#fff;font-weight:700;font-size:14px;border-radius:999px;min-width:30px;height:30px;display:flex;align-items:center;justify-content:center;padding:0 9px}
+#rnotice .nlist{padding:14px 14px 4px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+#rnotice .ni{background:#f6f8fb;border-radius:12px;padding:11px 12px;border-left:4px solid var(--ball)}
+#rnotice .ni.cm{border-left-color:#7b4fd6}
+#rnotice .ntop{display:flex;align-items:center;gap:5px;margin-bottom:6px;flex-wrap:wrap}
+#rnotice .cap{font-weight:700;font-size:12px;border-radius:999px;padding:2px 8px;color:#fff;background:var(--ball)}
+#rnotice .cap.cm{background:#7b4fd6}#rnotice .cap.atk{background:#e0503a}#rnotice .cap.def{background:#2a56c6}
+#rnotice .nwho{margin-left:auto;font-size:12px;color:var(--mute)}
+#rnotice .nb{font-size:15px;line-height:1.5;color:var(--ink);font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#rnotice .nmore{align-self:center;font-size:13px;color:var(--mute);background:var(--bg);border-radius:999px;padding:4px 12px}
+#rnotice .nbtns{display:flex;gap:8px;padding:12px 14px 16px}
+#rnotice .nbtns button{flex:1;padding:13px;border-radius:12px;font:700 15px "Noto Sans KR",sans-serif}
 #rnotice .nbtns .ghost{border:1px solid var(--line);background:#fff;color:var(--ink)}
+#rnotice .nbtns .primary{flex:1.4}
 #creed{position:fixed;inset:0;z-index:900;background:#0b16309c;display:flex;align-items:center;justify-content:center;padding:16px}
 #creed .cbox{background:#fff;border-radius:18px;width:100%;max-width:440px;height:50vh;overflow-y:auto;box-sizing:border-box;display:flex;flex-direction:column;padding:20px 20px 16px;box-shadow:0 12px 40px #0006;animation:cpop .2s ease-out}
 @keyframes cpop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
@@ -443,9 +451,9 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 
 <div id="rnotice" class="hide" role="dialog" aria-label="새 복기 피드백">
   <div class="nbox">
-    <h3>📝 새 복기 피드백이 있어요</h3>
+    <div class="nhead"><span class="ic">📝</span><div><h3>새 복기 피드백</h3><small>지난번 접속 이후 올라온 피드백이에요</small></div><span class="ncnt" id="rnCnt"></span></div>
     <div class="nlist" id="rnList"></div>
-    <div class="nbtns"><button type="button" class="ghost" id="rnClose">닫기</button><button type="button" class="primary" id="rnGo">복기 바로가기</button></div>
+    <div class="nbtns"><button type="button" class="ghost" id="rnClose">닫기</button><button type="button" class="primary" id="rnGo">복기 바로가기 →</button></div>
   </div>
 </div>
 <div id="creed" class="hide" role="dialog" aria-label="팀 기조">
@@ -639,12 +647,16 @@ async function reviewNotice() {
   const nw = rNewGet(); list.forEach(x => { if (!nw.some(o => o.id === x.id)) nw.push({ id: x.id, role: x.role }); }); rNewSet(nw);
   if (!$('viewReview').classList.contains('hide')) renderReview();
   const box = $('rnList'); box.textContent = '';
+  $('rnCnt').textContent = list.length;
   list.slice(0, 4).forEach(x => {
-    const it = el('div', 'ni'), m = el('div', 'nm');
-    m.append(el('b', '', x.role === 0 ? '팀 전체' + (RCAT[x.cat] ? ' · ' + RCAT[x.cat] : '') : x.target ? RN[x.role] : RN[x.role] + ' 공통'), ' · ' + x.author + '님이 남김');
-    it.append(m, el('div', 'nb', x.body)); box.append(it);
+    const it = el('div', 'ni' + (x.target ? '' : ' cm')), top = el('div', 'ntop');
+    if (x.role === 0) { top.append(el('span', 'cap cm', '팀 전체')); if (RCAT[x.cat]) top.append(el('span', 'cap ' + x.cat, RCAT[x.cat])); }
+    else top.append(el('span', 'cap' + (x.target ? '' : ' cm'), x.target ? '→ 나에게 · ' + RN[x.role] : RN[x.role] + ' 공통'));
+    const dt = new Date(x.created_at), md = isNaN(dt) ? '' : ' · ' + dt.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).replace(/\. ?/g, '/').replace(/\/$/, '');
+    top.append(el('span', 'nwho', x.author + md));
+    it.append(top, el('div', 'nb', x.body)); box.append(it);
   });
-  if (list.length > 4) box.append(el('div', 'nmore', '외 ' + (list.length - 4) + '개 더'));
+  if (list.length > 4) box.append(el('div', 'nmore', '외 ' + (list.length - 4) + '개 더 있어요'));
   const done = () => { $('rnotice').classList.add('hide'); call('review_seen_ack').catch(() => {}); };
   $('rnClose').onclick = done;
   $('rnGo').onclick = () => {
