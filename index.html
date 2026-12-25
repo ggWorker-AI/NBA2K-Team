@@ -641,13 +641,18 @@ async function reviewNotice() {
   const box = $('rnList'); box.textContent = '';
   list.slice(0, 4).forEach(x => {
     const it = el('div', 'ni'), m = el('div', 'nm');
-    m.append(el('b', '', x.target ? RN[x.role] : RN[x.role] + ' 공통'), ' · ' + x.author + '님이 남김');
+    m.append(el('b', '', x.role === 0 ? '팀 전체' + (RCAT[x.cat] ? ' · ' + RCAT[x.cat] : '') : x.target ? RN[x.role] : RN[x.role] + ' 공통'), ' · ' + x.author + '님이 남김');
     it.append(m, el('div', 'nb', x.body)); box.append(it);
   });
   if (list.length > 4) box.append(el('div', 'nmore', '외 ' + (list.length - 4) + '개 더'));
   const done = () => { $('rnotice').classList.add('hide'); call('review_seen_ack').catch(() => {}); };
   $('rnClose').onclick = done;
-  $('rnGo').onclick = () => { done(); rRole = list[0].role; rPerson = me; rPickWho = ''; tab('review'); };
+  $('rnGo').onclick = () => {
+    done();
+    const mine = (roster.find(x => x.name === me) || {}).roles || [];
+    const n = list.find(x => x.role !== 0);   // 팀 전체는 내 화면 어디서든 보이니까 포지션 쪽으로
+    rRole = n ? n.role : (mine[0] || 0); rPerson = me; rPickWho = ''; tab('review');
+  };
   $('rnotice').classList.remove('hide');
 }
 async function showLogin() {
@@ -1016,10 +1021,11 @@ function renderReview() {
   const common = RN[rRole] + ' 공통';
   // 내가 지금 내 피드백을 펼쳐 보고 있으면 이 포지션의 새 표시는 확인한 걸로
   let nw = me ? rNewGet() : [];
-  if (me && rPerson === me && nw.some(o => o.role === rRole)) { nw = nw.filter(o => o.role !== rRole); rNewSet(nw); }
+  // (팀 전체 피드백은 내 화면 어디서든 같이 보이니까 같이 확인 처리)
+  if (me && rPerson === me && nw.some(o => o.role === rRole || o.role === 0)) { nw = nw.filter(o => o.role !== rRole && o.role !== 0); rNewSet(nw); }
   [['*', common], ...people.map(nm => [nm, nm])].forEach(([k, label]) => {
     const b = el('button', (k === rPerson ? 'on' : '') + (k === '*' ? ' common' : ''), label); b.type = 'button';
-    if (k === me && nw.some(o => o.role === rRole && rNotes.some(x => x.id === o.id))) b.append(el('span', 'dot'));
+    if (k === me && nw.some(o => (o.role === rRole || o.role === 0) && rNotes.some(x => x.id === o.id))) b.append(el('span', 'dot'));
     b.onclick = () => { rPerson = rPerson === k ? '' : k; renderReview(); };
     pp.append(b);
   });
