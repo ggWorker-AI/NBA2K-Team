@@ -191,6 +191,8 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .vid a{color:var(--ink);font-weight:700;font-size:14px;text-decoration:none;word-break:break-all}
 .vid small{display:block;color:var(--mute);margin-top:4px;font-size:12px}
 .live{display:inline-block;background:#e00;color:#fff;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:2px}
+.live.onair{animation:onair 1.4s ease-in-out infinite}
+@keyframes onair{50%{background:#ff5a5a;box-shadow:0 0 0 4px #e0000026}}
 .vid img.lv{outline:2px solid #e00;outline-offset:-2px}
 .player{position:relative;aspect-ratio:16/9;background:#0b1630;border-radius:10px;overflow:hidden;margin-bottom:10px}
 .player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -1285,17 +1287,34 @@ $('rSend').onclick = async () => {
   finally { $('rSend').disabled = false; }
 };
 let videos = [], vFilter = 'live', playing = null;
+let liveNow = null, liveShown = null;   // 지금 방송 중인 유튜브 영상 ID (yt_now, 2분마다 확인)
 async function loadVideos() {
-  try { videos = await api('/videos?select=*&order=created_at.desc&limit=200'); }
+  try {
+    const [vs, ln] = await Promise.all([api('/videos?select=*&order=created_at.desc&limit=200'), rpc('yt_now').catch(() => null)]);
+    videos = vs; liveNow = ln && ln.id || null;
+    // 방송 중인 영상이 목록에 아직 없으면 임시로 맨 위에
+    if (liveNow && !videos.some(v => v.yt_id === liveNow))
+      videos.unshift({ id: -1, member: 'ggWorker', url: 'https://www.youtube.com/watch?v=' + liveNow, title: ln.title || '라이브', created_at: new Date().toISOString(), source: 'youtube_live', yt_id: liveNow });
+  }
   catch (e) { $('vlist').textContent = '불러오지 못했어요. 잠시 후 다시 시도해주세요.'; return; }
   renderVideos();
   showLatest();
   loadPros();
 }
 // 고른 탭(라이브 / 개별 추가)의 최신 영상을 위에 크게
-const vList = () => videos.filter(v => vFilter === 'live' ? isLive(v) : !isLive(v));
+// 영상 화면을 보고 있으면 2분마다 방송 시작·끝 확인
+setInterval(async () => {
+  if ($('viewVideo').classList.contains('hide') || document.hidden) return;
+  try { const ln = await rpc('yt_now'); if ((ln && ln.id || null) !== liveNow) loadVideos(); } catch (e) {}
+}, 120000);
+const onAir = v => !!liveNow && v.yt_id === liveNow;
+const vList = () => videos.filter(v => vFilter === 'live' ? isLive(v) : !isLive(v)).sort((a, b) => onAir(b) - onAir(a));
 function showLatest() {
-  if (vFilter === 'pro' || (playing && vList().some(v => v.id === playing))) return;
+  if (vFilter === 'pro') return;
+  // 방송이 새로 시작됐으면 위 플레이어를 라이브로 바꿔요
+  const air = vFilter === 'live' && vList().find(onAir);
+  if (air && liveShown !== liveNow) { liveShown = liveNow; return play(air, false); }
+  if (playing && vList().some(v => v.id === playing)) return;
   const first = vList().find(v => ytId(v.url));
   if (first) play(first, false);
   else { playing = null; $('player').innerHTML = '<div class="idle">아직 영상이 없어요</div>'; $('nowTitle').textContent = ''; $('nowMeta').textContent = ''; }
@@ -1388,8 +1407,9 @@ function play(v, autoplay) {
   attachSeek(f);
   if (autoplay) enterFull();
   $('nowTitle').textContent = v.title || v.url;
-  if (isLive(v)) $('nowTitle').prepend(el('span', 'live', 'LIVE'));
-  const m = $('nowMeta'); m.textContent = `${isLive(v) ? v.member + ' 유튜브 라이브' : v.member} · ${vDate(v)}`;
+  if (onAir(v)) $('nowTitle').prepend(el('span', 'live onair', '● 방송 중'));
+  else if (isLive(v)) $('nowTitle').prepend(el('span', 'live', 'LIVE'));
+  const m = $('nowMeta'); m.textContent = onAir(v) ? `${v.member} 유튜브 · 지금 라이브 방송 중 ` : `${isLive(v) ? v.member + ' 유튜브 라이브' : v.member} · ${vDate(v)}`;
   const yt = el('a', '', '유튜브에서 보기'); yt.href = v.url; yt.target = '_blank'; yt.rel = 'noopener noreferrer'; m.append(yt);
   document.querySelectorAll('#vlist .vid').forEach(r => r.classList.toggle('on', +r.dataset.id === v.id));
 }
@@ -1477,12 +1497,13 @@ function renderVideos() {
     else th.append(el('div', 'ph', '링크'));
     const info = el('div'); info.style.minWidth = '0';
     const t = el('div', 'tt', v.title || v.url);
-    if (isLive(v)) t.prepend(el('span', 'live', 'LIVE'));
-    info.append(t, el('small', '', `${isLive(v) ? v.member + ' 유튜브 라이브' : v.member} · ${vDate(v)}`));
+    if (onAir(v)) t.prepend(el('span', 'live onair', '● 방송 중'));
+    else if (isLive(v)) t.prepend(el('span', 'live', 'LIVE'));
+    info.append(t, el('small', '', onAir(v) ? `${v.member} 유튜브 · 지금 방송 중` : `${isLive(v) ? v.member + ' 유튜브 라이브' : v.member} · ${vDate(v)}`));
     btn.append(th, info);
     btn.onclick = () => play(v, true);
     row.append(btn);
-    if (v.member === me || isOwner()) {
+    if (v.id > 0 && (v.member === me || isOwner())) {
       const tools = el('div'); tools.style.cssText = 'display:flex;flex-direction:column;gap:6px;flex:0 0 auto';
       const ed = el('button', 'del', '수정'); ed.type = 'button'; ed.style.color = 'var(--court)';
       ed.onclick = async () => {
