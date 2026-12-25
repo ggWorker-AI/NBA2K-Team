@@ -1026,7 +1026,9 @@ function renderReview() {
   $('rcard').classList.toggle('hide', !rPerson);
   $('rTitle').textContent = RN[rRole] + ' · ' + (rPerson === '*' ? '공통' : rPerson) + ' 피드백';
   // 사람 화면에는 그 포지션 공통 피드백도 같이 보여요
-  const list = roleNotes.filter(x => rPerson === '*' ? !x.target : (x.target === rPerson || !x.target));
+  // 사람 화면에는 그 포지션 공통 + 팀 전체 피드백도 같이 (최신순)
+  const list = rPerson === '*' ? roleNotes.filter(x => !x.target)
+    : rNotes.filter(x => (x.role === rRole && (x.target === rPerson || !x.target)) || x.role === 0).sort((a, b) => b.id - a.id);
   renderRList(list);
   // 등록: 위에서 고른 사람(또는 공통)에게
   rPickRole = rRole; rPickWho = rPerson;
@@ -1038,9 +1040,10 @@ function renderReview() {
 function renderTeamReview() {
   const all = rNotes.filter(x => x.role === 0);
   const pp = $('rpeople'); pp.textContent = '';
-  [['', '전체'], ['atk', RCAT.atk], ['def', RCAT.def]].forEach(([k, label]) => {
+  // 공격·수비 버튼: 누르면 그것만 보기 + 등록 카테고리도 같이, 다시 누르면 전부 보기
+  [['atk', RCAT.atk], ['def', RCAT.def]].forEach(([k, label]) => {
     const b = el('button', 'cat' + (k === rTeamF ? ' on' : ''), label); b.type = 'button';
-    b.onclick = () => { rTeamF = k; renderReview(); };
+    b.onclick = () => { rTeamF = rTeamF === k ? '' : k; if (rTeamF) rCat = rTeamF; renderReview(); };
     pp.append(b);
   });
   rPickRole = 0; rPickWho = '*';
@@ -1056,7 +1059,7 @@ function renderRList(list) {
   list.forEach(x => {
     const row = el('div', 'rnote' + (x.body.startsWith('★') ? ' star' : ''));
     const meta = el('div', 'rmeta');
-    if (x.role === 0) { if (RCAT[x.cat]) meta.append(el('span', 'rcat ' + x.cat, RCAT[x.cat])); }
+    if (x.role === 0) { meta.append(el('span', 'rto cm', '팀 전체')); if (RCAT[x.cat]) meta.append(el('span', 'rcat ' + x.cat, RCAT[x.cat])); }
     else meta.append(el('span', 'rto' + (x.target ? '' : ' cm'), '→ ' + (x.target || RN[x.role] + ' 공통')));
     meta.append(el('span', '', x.author + ' · ' + new Date(x.created_at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' })));
     if (x.author === me || isOwner()) {
