@@ -197,11 +197,11 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .player{position:relative;aspect-ratio:16/9;background:#0b1630;border-radius:10px;overflow:hidden;margin-bottom:10px}
 .player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .player .idle{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ffffffaa;font-size:14px}
-.player .tap{position:absolute;top:26%;bottom:30%;width:30%;z-index:2;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.player .tap{position:absolute;top:22%;height:50%;width:30%;z-index:2;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .player .tap.l{left:0}.player .tap.r{right:0}
 .player .seek{position:absolute;top:50%;transform:translateY(-50%);z-index:3;background:#000a;color:#fff;font-weight:700;font-size:14px;border-radius:30px;padding:10px 16px;pointer-events:none;opacity:0;transition:opacity .25s}
 .player.full{position:fixed;inset:0;z-index:1000;aspect-ratio:auto;border-radius:0;margin:0;background:#000}
-.player .xfull{display:none;position:absolute;top:10px;left:10px;z-index:4;width:40px;height:40px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:20px;line-height:40px;padding:0}
+.player .xfull{display:none;position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));z-index:5;height:40px;border-radius:20px;border:0;background:#000b;color:#fff;font:700 14px "Noto Sans KR",sans-serif;padding:0 14px;box-shadow:0 0 0 1px #fff4}
 .player.full .xfull{display:block}
 .player:not(.full) .tap,.player:not(.full) .seek{display:none}
 .player .cover{position:absolute;inset:0;z-index:3;background:transparent;border:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -1349,17 +1349,12 @@ function attachSeek(f) {
       curYp = yp;
       for (const side of ['l', 'r']) {
         const zone = el('div', 'tap ' + side), bub = el('div', 'seek ' + side);
-        let last = 0, streak = 0, single, hideT;
+        let last = 0, single;
         zone.addEventListener('click', () => {
           const now = Date.now();
-          if (now - last < 350 || streak > 0) {         // 더블탭(이어서 탭하면 계속 2초씩)
+          if (now - last < 350 || seekStreak[side] > 0) {   // 더블탭(이어서 탭하면 계속 2초씩)
             clearTimeout(single);
-            streak++;
-            const d = side === 'l' ? -2 : 2;
-            yp.seekTo(Math.max(0, (yp.getCurrentTime() || 0) + d), true);
-            bub.textContent = side === 'l' ? `⏪ ${streak * 2}초` : `${streak * 2}초 ⏩`;
-            bub.classList.add('on'); clearTimeout(hideT);
-            hideT = setTimeout(() => { bub.classList.remove('on'); streak = 0; }, 700);
+            seekBy(side);
           } else {
             single = setTimeout(() => {                  // 한 번 탭: 재생/멈춤
               yp.getPlayerState() === YT.PlayerState.PLAYING ? yp.pauseVideo() : yp.playVideo();
@@ -1369,14 +1364,72 @@ function attachSeek(f) {
         });
         box.append(zone, bub);
       }
+      layoutTaps();
     } } });
   });
 }
+// 2초 앞/뒤 (더블탭 · 키보드 ←/→ 같이 씀)
+const seekStreak = { l: 0, r: 0 }, seekHide = {}; let seekLast = null;
+function seekBy(side) {
+  const yp = curYp; if (!yp || !yp.getCurrentTime) return;
+  seekStreak[side]++;
+  const d = side === 'l' ? -2 : 2;
+  // 빨리 연달아 누르면 유튜브 시간이 아직 안 바뀌어 있어서, 직전 목표 시간에서 이어서
+  const now = Date.now(), base = seekLast && now - seekLast.at < 1200 ? seekLast.to : (yp.getCurrentTime() || 0);
+  const to = Math.max(0, base + d); seekLast = { at: now, to };
+  try { yp.seekTo(to, true); } catch (e) { return; }
+  const bub = $('player').querySelector('.seek.' + side);
+  if (bub) {
+    bub.textContent = side === 'l' ? `⏪ ${seekStreak[side] * 2}초` : `${seekStreak[side] * 2}초 ⏩`;
+    bub.classList.add('on');
+  }
+  clearTimeout(seekHide[side]);
+  seekHide[side] = setTimeout(() => { if (bub) bub.classList.remove('on'); seekStreak[side] = 0; }, 700);
+}
+// 더블탭 자리를 실제 영상 화면(16:9)에 맞춰요: 세로든 가로든 영상 왼쪽/오른쪽 30%,
+// 위 22%(제목)·아래 28%(유튜브 재생바·버튼)는 비워서 유튜브 버튼이 눌리게
+function layoutTaps() {
+  const box = $('player'); if (!box.classList.contains('full')) return;
+  const W = box.clientWidth, H = box.clientHeight;
+  let vw = W, vh = W * 9 / 16; if (vh > H) { vh = H; vw = H * 16 / 9; }
+  const x0 = (W - vw) / 2, y0 = (H - vh) / 2;
+  box.querySelectorAll('.tap').forEach(z => {
+    z.style.top = (y0 + vh * .22) + 'px'; z.style.height = (vh * .5) + 'px'; z.style.width = (vw * .3) + 'px';
+    z.style.left = z.classList.contains('l') ? x0 + 'px' : ''; z.style.right = z.classList.contains('r') ? x0 + 'px' : '';
+  });
+  // ✕ 작게: 세로면 영상 바로 아래 가운데(빈 곳), 가로면 왼쪽 위(노치 피해서) — 유튜브 버튼과 안 겹치게
+  const x = box.querySelector('.xfull');
+  if (x) {
+    const port = H > W * 1.1;
+    x.style.top = port ? (y0 + vh + 18) + 'px' : '';
+    x.style.left = port ? '50%' : ''; x.style.right = port ? 'auto' : '';
+    x.style.transform = port ? 'translateX(-50%)' : '';
+  }
+  box.querySelectorAll('.seek').forEach(b => {
+    b.style.left = b.classList.contains('l') ? (x0 + vw * .08) + 'px' : ''; b.style.right = b.classList.contains('r') ? (x0 + vw * .08) + 'px' : '';
+  });
+}
+addEventListener('resize', () => setTimeout(layoutTaps, 80));
+addEventListener('orientationchange', () => setTimeout(layoutTaps, 300));
+// 키보드 ←/→ = 2초, 스페이스 = 재생/멈춤 (영상 화면 볼 때, 글 쓰는 중 아닐 때)
+document.addEventListener('keydown', e => {
+  if ($('viewVideo').classList.contains('hide') || !curYp) return;
+  const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); seekBy(e.key === 'ArrowLeft' ? 'l' : 'r'); }
+  else if (e.key === ' ' && $('player').classList.contains('full')) { e.preventDefault(); try { curYp.getPlayerState() === YT.PlayerState.PLAYING ? curYp.pauseVideo() : curYp.playVideo(); } catch (_) {} }
+  else if (e.key === 'Escape' && $('player').classList.contains('full')) exitFull();
+});
+// 유튜브 화면을 누르면 키보드가 유튜브로 가버려서, 다시 이 페이지로 가져와요 (←/→ 2초가 계속 되게)
+addEventListener('blur', () => setTimeout(() => {
+  const a = document.activeElement;
+  if (a && a.tagName === 'IFRAME' && $('player').contains(a) && !$('viewVideo').classList.contains('hide')) { a.blur(); window.focus(); }
+}, 0));
 // 영상 누르면 바로 전체화면 (안드로이드: 진짜 전체화면 + 가로, 아이폰: 화면 꽉 채우기)
 let curYp = null;
 function enterFull() {
   const box = $('player');
   box.classList.add('full'); document.body.style.overflow = 'hidden';
+  setTimeout(layoutTaps, 50); setTimeout(layoutTaps, 600);
   const req = box.requestFullscreen || box.webkitRequestFullscreen;
   if (req) {
     try {
@@ -1402,10 +1455,10 @@ function play(v, autoplay) {
   if (!id) { window.open(v.url, '_blank', 'noopener'); return; }
   playing = v.id;
   const f = el('iframe');
-  f.src = `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${autoplay ? '&autoplay=1' : ''}`;
+  f.src = `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0&fs=0&disablekb=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${autoplay ? '&autoplay=1' : ''}`;
   f.title = v.title || '영상'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
   $('player').textContent = ''; $('player').append(f);
-  const x = el('button', 'xfull', '✕'); x.type = 'button'; x.setAttribute('aria-label', '전체화면 닫기'); x.onclick = exitFull;
+  const x = el('button', 'xfull', '✕ 작게'); x.type = 'button'; x.setAttribute('aria-label', '전체화면 닫기'); x.onclick = exitFull;
   $('player').append(x);
   // 작은 화면에서 누르면 → 전체화면으로 재생 (작은 화면에선 유튜브 버튼 대신 이게 눌림)
   const cv = el('button', 'cover'); cv.type = 'button'; cv.setAttribute('aria-label', '전체화면으로 보기');
