@@ -454,6 +454,15 @@
     '리버스': '빈 코너 3번 · 핸들러 4번', '트라이앵글': '빈 코너 4번 · 핸들러 3번', '킹스': '3번 핸들러 · 4번→2번 자리 · 2번 코너',
     '리버스 스택': '4번 핸들러 · 3번→2번 자리 · 2번 코너', '펀치': '2번·4번이 막고 있을 때', '하이퍼': '샷클락 부족 / 상대 5번 골밑'
   };
+  // 공격 전체보기 맨 끝: 복기하기 ggWorker ★ + 핸들러 주의사항을 합쳐 줄인 것 (바뀌면 여기도 손으로).
+  // 공격 전체보기에선 핸들러 주의사항 칸 대신 이걸 보여줘요
+  const STAR = [
+    ['판단', ['순간 판단보다 상황 유추 (그림)']],
+    ['업코트', ['압박 오면 직선 말고 곡선으로', '막혀도 L2 패스 X → 대기 후 다시', '상대 센터 늦음 → 세모 빈 곳 체크', '링크로 받으면 3점보다 골밑 먼저']],
+    ['셋업', ['픽 기다리는 여유 · 길게도 타기', '4번 다 올라가면 탑(넓은 쪽)으로', '안 되면 완전 셋업 · 안쪽 파기 30%']],
+    ['패스', ['패스할 곳 먼저 보고 전술 시작', '세모(롤맨)·5번 롤 먼저 보기', '상대 코너 매치업 보기 → 네모 패스', '3번 캐샷은 미리 · 2번 컷 애용', 'L1 켜고 패스 금지 · 스윙 많이']],
+    ['드리블', ['스텝백 버릇 → 이스케이프·사이즈업', '와리가리 철권 금지', '아드 지킬 땐 L2로 끊기·L스틱 멈춤']],
+  ];
   const SHEET_W = 2000, SHEET_H = 930;   // 가로 폰 비율(약 2.15:1)로 그리고 화면에 맞게 줄이기
   function overview(which) {
     const list = which === 'attack' ? ATTACK : DEFENSE;
@@ -486,12 +495,22 @@
       });
       cols.append(box);
     });
-    notesOf(which).filter(r => r.lines.length).forEach((r, k) => {
+    (which === 'attack' ? [] : notesOf(which)).filter(r => r.lines.length).forEach((r, k) => {
       const n = el('div', 'an' + (k ? ' k' : ''));
       n.append(el('div', 'anh', r.title));
       const ul = el('ul'); r.lines.forEach(t => ul.append(el('li', '', t))); n.append(ul);
       cols.append(n);
     });
+    if (which === 'attack') {
+      const n = el('div', 'an st');
+      n.append(el('div', 'anh', '★ 지지 체크 · 핸들러'));
+      STAR.forEach(([g, lines]) => {
+        const ul = el('ul');
+        lines.forEach((t, i) => { const li = el('li'); if (!i) li.append(el('span', 'stg', g)); li.append(document.createTextNode(t)); ul.append(li); });
+        n.append(ul);
+      });
+      cols.append(n);
+    }
     sheet.append(head, cols);
     v.append(sheet, x, rot);
     // 1) 시트 안에 다 들어가는 가장 큰 글자 크기 찾기 (넘치면 오른쪽으로 칸이 생겨요)
