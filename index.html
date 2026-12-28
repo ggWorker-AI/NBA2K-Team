@@ -1446,13 +1446,22 @@ let curYp = null;
 // 아이폰 "전체화면": 폰을 세로로 들고 있어도 영상을 90도 돌려서 화면 가득 가로로 (우리 화면이라 2초 넘기기도 됨)
 const noRealFull = () => { const b = $('player'); return !(b.requestFullscreen || b.webkitRequestFullscreen); };
 function applyRot() {
-  const box = $('player'), W = innerWidth, H = innerHeight;
-  const on = box.classList.contains('full') && !box.classList.contains('small') && noRealFull() && H > W;
+  const box = $('player'), de = document.documentElement;
+  // 폰 돌릴 때 innerWidth/Height 가 늦게 바뀌는 경우가 있어서, 화면 방향(matchMedia)을 같이 봐요
+  const W = de.clientWidth || innerWidth, H = de.clientHeight || innerHeight;
+  const portrait = matchMedia('(orientation: portrait)').matches;
+  if ((H > W) !== portrait) return setTimeout(applyRot, 120);   // 아직 크기가 안 바뀜 → 조금 뒤 다시
+  const on = box.classList.contains('full') && !box.classList.contains('small') && noRealFull() && portrait;
   box.classList.toggle('rot', on);
   box.style.cssText = on ? `width:${H}px;height:${W}px;right:auto;bottom:auto;transform-origin:0 0;transform:translateX(${W}px) rotate(90deg)` : '';
   setTimeout(layoutTaps, 30);
 }
-addEventListener('resize', () => setTimeout(applyRot, 120));
+// 폰을 돌리면 여러 번 다시 맞춰요 (카톡·사파리가 돌리는 도중 크기를 몇 번 바꿔서)
+const reRot = () => [60, 250, 600, 1200].forEach(t => setTimeout(applyRot, t));
+addEventListener('resize', reRot);
+addEventListener('orientationchange', reRot);
+try { matchMedia('(orientation: portrait)').addEventListener('change', reRot); } catch (e) {}
+if (window.visualViewport) visualViewport.addEventListener('resize', reRot);
 const isTrueFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 let goingSmall = false;
 function enterFull() {
