@@ -1454,7 +1454,6 @@ let curYp = null;
 // 화면 두 가지: 전체화면(가로로 꽉, 주소창 등 아무 것도 없음) ⇄ 작은 화면(주소창 보이는 화면에 영상만)
 // 버튼 하나로 바꿔요. 작은 화면에서는 ✕ 로 원래 페이지로.
 // 아이폰·아이패드: 웹에선 진짜 전체화면이 안 되고, 유튜브 플레이어 자체 전체화면(⛶)만 돼요
-// 아이폰 "전체화면": 폰을 세로로 들고 있어도 영상을 90도 돌려서 화면 가득 가로로 (우리 화면이라 2초 넘기기도 됨)
 // 아이폰인데 홈 화면 앱으로 연 게 아니면 → 홈 화면에 추가 안내 (닫으면 다시 안 보여요)
 (() => {
   const ios = /iPhone|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
@@ -1463,49 +1462,7 @@ let curYp = null;
   $('a2hs').querySelector('button').onclick = () => { localStorage.setItem('a2hs2k', '1'); $('a2hs').classList.add('hide'); };
 })();
 const noRealFull = () => { const b = $('player'); return !(b.requestFullscreen || b.webkitRequestFullscreen); };
-function applyRot() {
-  const box = $('player'), de = document.documentElement;
-  // 폰 돌릴 때 innerWidth/Height 가 늦게 바뀌는 경우가 있어서, 화면 방향(matchMedia)을 같이 봐요
-  const portrait = matchMedia('(orientation: portrait)').matches;
-  // 두 가지 크기 중 지금 방향과 맞는 쪽을 써요 (하나만 늦게 바뀌는 경우가 있어서)
-  let W = innerWidth, H = innerHeight;
-  if ((H > W) !== portrait && (de.clientHeight > de.clientWidth) === portrait) { W = de.clientWidth; H = de.clientHeight; }
-  if ((H > W) !== portrait) return;   // 아직 둘 다 안 바뀜 → 0.3초 확인에서 다시
-  const on = box.classList.contains('full') && !box.classList.contains('small') && noRealFull() && portrait;
-  box.classList.toggle('rot', on);
-  // 폰을 어느 쪽으로 눕혔는지(기울기)에 따라 90° / -90° → 반대로 들어도 영상이 바로 서요
-  const tf = rotDir > 0 ? `translateX(${W}px) rotate(90deg)` : `translateY(${H}px) rotate(-90deg)`;
-  box.style.cssText = on ? `width:${H}px;height:${W}px;right:auto;bottom:auto;transform-origin:0 0;transform:${tf}` : '';
-  setTimeout(layoutTaps, 30);
-}
-// 기울기: 폰 왼쪽이 아래(gamma<-50) → 90°, 오른쪽이 아래(gamma>50) → -90° (그 사이는 그대로)
-let rotDir = 1, tiltOn = false;
-function onTilt(e) {
-  const g = e.gamma; if (g == null) return;
-  const d = g < -50 ? 1 : g > 50 ? -1 : rotDir;
-  if (d !== rotDir) { rotDir = d; if ($('player').classList.contains('rot')) applyRot(); }
-}
-function startTilt() {   // 아이폰은 누를 때 한 번 허락을 받아야 해요
-  if (tiltOn || !window.DeviceOrientationEvent) return;
-  const go = () => { tiltOn = true; addEventListener('deviceorientation', onTilt); };
-  if (typeof DeviceOrientationEvent.requestPermission === 'function')
-    DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') go(); }).catch(() => {});
-  else go();
-}
-// 폰을 돌리면 여러 번 다시 맞춰요 (카톡·사파리가 돌리는 도중 크기를 몇 번 바꿔서)
-const reRot = () => [60, 250, 600, 1200].forEach(t => setTimeout(applyRot, t));
-addEventListener('resize', reRot);
-addEventListener('orientationchange', reRot);
-try { matchMedia('(orientation: portrait)').addEventListener('change', reRot); } catch (e) {}
-if (window.visualViewport) visualViewport.addEventListener('resize', reRot);
-// 카톡 브라우저는 폰을 돌려도 알림(resize)이 안 오거나 늦을 때가 있어서, 전체화면 동안 0.3초마다 화면 크기를 직접 확인
-let rotKey = '';
-setInterval(() => {
-  const box = $('player'); if (!box || !box.classList.contains('full') || !noRealFull()) { rotKey = ''; return; }
-  const de = document.documentElement;
-  const k = [de.clientWidth, de.clientHeight, innerWidth, innerHeight, matchMedia('(orientation: portrait)').matches, rotDir, box.classList.contains('small')].join();
-  if (k !== rotKey) { rotKey = k; applyRot(); }
-}, 300);
+const applyRot = () => setTimeout(layoutTaps, 30);
 const isTrueFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 let goingSmall = false;
 function enterFull() {
@@ -1516,10 +1473,9 @@ function enterFull() {
   if (req) {
     try {
       const r = req.call(box, { navigationUI: 'hide' });
-      if (r && r.then) r.then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} setFullBtn(); }).catch(() => { box.classList.add('small'); setFullBtn(); });
+      if (r && r.then) r.then(() => setFullBtn()).catch(() => { box.classList.add('small'); setFullBtn(); });
     } catch (e) { box.classList.add('small'); }
-  }
-  if (noRealFull()) startTilt();
+  } else box.classList.add('small');   // 아이폰: 화면 꽉 채우기 + ✕ (완전한 전체화면은 유튜브 ⛶)
   applyRot(); setFullBtn();
 }
 function toSmall() {
@@ -1541,6 +1497,7 @@ function setFullBtn() {
   const canFull = !!(box.requestFullscreen || box.webkitRequestFullscreen);
   const big = isTrueFull() || !canFull && box.classList.contains('full') && !box.classList.contains('small');
   x.textContent = big ? '↙ 작게' : '⛶ 전체화면';
+  x.classList.toggle('hide', !canFull);
 }
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
   const box = $('player');
