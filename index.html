@@ -206,9 +206,6 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .player.full .xfull.hide{display:none}
 .player .xclose{display:none;position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));z-index:5;width:40px;height:40px;border-radius:50%;border:0;background:#000b;color:#fff;font-size:18px;padding:0;box-shadow:0 0 0 1px #fff4}
 .player.full.small .xclose{display:block}
-.player .fstip{position:absolute;right:12px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:6;max-width:250px;background:#ffd23c;color:#1d2433;font:700 13px/1.4 "Noto Sans KR",sans-serif;border-radius:12px;padding:9px 12px;opacity:0;pointer-events:none;transition:opacity .3s}
-.player .fstip::after{content:"";position:absolute;right:22px;bottom:-8px;border:8px solid transparent;border-bottom:0;border-top-color:#ffd23c}
-.player .fstip.on{opacity:1}
 .player:not(.full) .tap,.player:not(.full) .seek{display:none}
 .player .cover{position:absolute;inset:0;z-index:3;background:transparent;border:0;padding:0;-webkit-tap-highlight-color:transparent}
 .player.full .cover{display:none}
@@ -1446,13 +1443,16 @@ let curYp = null;
 // 화면 두 가지: 전체화면(가로로 꽉, 주소창 등 아무 것도 없음) ⇄ 작은 화면(주소창 보이는 화면에 영상만)
 // 버튼 하나로 바꿔요. 작은 화면에서는 ✕ 로 원래 페이지로.
 // 아이폰·아이패드: 웹에선 진짜 전체화면이 안 되고, 유튜브 플레이어 자체 전체화면(⛶)만 돼요
-const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-function iosFullTip() {
-  const box = $('player'); let t = box.querySelector('.fstip');
-  if (!t) { t = el('div', 'fstip', '완전한 전체화면은 영상 오른쪽 아래 ⛶ 를 눌러요 (폰 가로로 돌리면 가로로 꽉)'); box.append(t); }
-  t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 4500);
-  try { curYp && curYp.playVideo(); } catch (e) {}
+// 아이폰 "전체화면": 폰을 세로로 들고 있어도 영상을 90도 돌려서 화면 가득 가로로 (우리 화면이라 2초 넘기기도 됨)
+const noRealFull = () => { const b = $('player'); return !(b.requestFullscreen || b.webkitRequestFullscreen); };
+function applyRot() {
+  const box = $('player'), W = innerWidth, H = innerHeight;
+  const on = box.classList.contains('full') && !box.classList.contains('small') && noRealFull() && H > W;
+  box.classList.toggle('rot', on);
+  box.style.cssText = on ? `width:${H}px;height:${W}px;right:auto;bottom:auto;transform-origin:0 0;transform:translateX(${W}px) rotate(90deg)` : '';
+  setTimeout(layoutTaps, 30);
 }
+addEventListener('resize', () => setTimeout(applyRot, 120));
 const isTrueFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 let goingSmall = false;
 function enterFull() {
@@ -1465,22 +1465,19 @@ function enterFull() {
       const r = req.call(box, { navigationUI: 'hide' });
       if (r && r.then) r.then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} setFullBtn(); }).catch(() => { box.classList.add('small'); setFullBtn(); });
     } catch (e) { box.classList.add('small'); }
-  } else {   // 아이폰: 진짜 전체화면이 안 돼서 화면 꽉 채우기 + 유튜브 ⛶ 안내 (기기마다 처음 한 번)
-    box.classList.add('small');
-    if (IOS && !localStorage.getItem('fstip2k')) { localStorage.setItem('fstip2k', '1'); setTimeout(iosFullTip, 900); }
   }
-  setFullBtn();
+  applyRot(); setFullBtn();
 }
 function toSmall() {
   const box = $('player');
-  box.classList.add('full', 'small');
+  box.classList.add('full', 'small'); applyRot();
   try { screen.orientation.unlock(); } catch (e) {}
   if (isTrueFull()) { goingSmall = true; (document.exitFullscreen || document.webkitExitFullscreen).call(document).catch?.(() => {}); }
   setFullBtn(); setTimeout(layoutTaps, 300);
 }
 function exitFull() {
   const box = $('player');
-  box.classList.remove('full', 'small'); document.body.style.overflow = '';
+  box.classList.remove('full', 'small'); applyRot(); document.body.style.overflow = '';
   try { screen.orientation.unlock(); } catch (e) {}
   if (isTrueFull()) { goingSmall = true; (document.exitFullscreen || document.webkitExitFullscreen).call(document).catch?.(() => {}); }
   try { if (curYp) curYp.pauseVideo(); } catch (e) {}
@@ -1488,8 +1485,8 @@ function exitFull() {
 function setFullBtn() {
   const box = $('player'), x = box.querySelector('.xfull'); if (!x) return;
   const canFull = !!(box.requestFullscreen || box.webkitRequestFullscreen);
-  x.textContent = isTrueFull() ? '↙ 작게' : '⛶ 전체화면';
-  x.classList.toggle('hide', !isTrueFull() && !canFull && !IOS);
+  const big = isTrueFull() || !canFull && box.classList.contains('full') && !box.classList.contains('small');
+  x.textContent = big ? '↙ 작게' : '⛶ 전체화면';
 }
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
   const box = $('player');
@@ -1503,11 +1500,11 @@ function play(v, autoplay) {
   if (!id) { window.open(v.url, '_blank', 'noopener'); return; }
   playing = v.id;
   const f = el('iframe');
-  f.src = `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0&fs=${IOS ? 1 : 0}&disablekb=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${autoplay ? '&autoplay=1' : ''}`;
+  f.src = `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0&fs=0&disablekb=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${autoplay ? '&autoplay=1' : ''}`;
   f.title = v.title || '영상'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
   $('player').textContent = ''; $('player').append(f);
   const x = el('button', 'xfull', '↙ 작게'); x.type = 'button'; x.setAttribute('aria-label', '전체화면 / 작게 바꾸기');
-  x.onclick = () => (IOS && !isTrueFull() ? iosFullTip() : isTrueFull() ? toSmall() : enterFull());
+  x.onclick = () => (isTrueFull() || noRealFull() && !$('player').classList.contains('small') ? toSmall() : enterFull());
   const xc = el('button', 'xclose', '✕'); xc.type = 'button'; xc.setAttribute('aria-label', '영상 닫기'); xc.onclick = exitFull;
   $('player').append(x, xc);
   // 작은 화면에서 누르면 → 전체화면으로 재생 (작은 화면에선 유튜브 버튼 대신 이게 눌림)
