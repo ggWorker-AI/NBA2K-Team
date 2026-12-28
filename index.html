@@ -1500,7 +1500,7 @@ function play(v, autoplay) {
   if (!id) { window.open(v.url, '_blank', 'noopener'); return; }
   playing = v.id;
   const f = el('iframe');
-  f.src = `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0&fs=0&disablekb=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${autoplay ? '&autoplay=1' : ''}`;
+  f.src = `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0&fs=${noRealFull() ? 1 : 0}&disablekb=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${autoplay ? '&autoplay=1' : ''}`;
   f.title = v.title || '영상'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
   $('player').textContent = ''; $('player').append(f);
   const x = el('button', 'xfull', '↙ 작게'); x.type = 'button'; x.setAttribute('aria-label', '전체화면 / 작게 바꾸기');
