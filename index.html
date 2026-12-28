@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#16284d">
+<!-- 홈 화면에 추가하면 주소창 없이 앱처럼 (아이폰은 영상도 화면 가득) -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="2K 팀">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>NBA2K 팀 스케줄</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -204,6 +211,9 @@ input,select{font:16px "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .player .xfull{display:none;position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));z-index:5;height:40px;border-radius:20px;border:0;background:#000b;color:#fff;font:700 14px "Noto Sans KR",sans-serif;padding:0 14px;box-shadow:0 0 0 1px #fff4}
 .player.full .xfull{display:block}
 .player.full .xfull.hide{display:none}
+.a2hs{display:flex;gap:8px;align-items:flex-start;margin-top:10px;background:#fff7e0;border:1px solid #ffd98a;border-radius:10px;padding:9px 10px;font-size:12.5px;line-height:1.5;color:#5a4200}
+.a2hs.hide{display:none}
+.a2hs button{border:0;background:none;color:#a07800;font-size:15px;padding:0 2px;flex:none}
 .player .xclose{display:none;position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));z-index:5;width:40px;height:40px;border-radius:50%;border:0;background:#000b;color:#fff;font-size:18px;padding:0;box-shadow:0 0 0 1px #fff4}
 .player.full.small .xclose{display:block}
 .player:not(.full) .tap,.player:not(.full) .seek{display:none}
@@ -606,6 +616,7 @@ body.noscroll{overflow:hidden}
       <div class="player" id="player"><div class="idle">아래 목록에서 영상을 눌러 재생하세요</div></div>
       <div class="nowt" id="nowTitle"></div>
       <div class="nowm" id="nowMeta"></div>
+      <div class="a2hs hide" id="a2hs"><span>📱 <b>홈 화면에 추가</b>해서 열면 주소창 없이 영상이 화면 가득 나와요 · 사파리에서 공유 <b>⬆︎</b> → <b>홈 화면에 추가</b> (카톡에선 먼저 오른쪽 아래 ⬆︎ → Safari로 열기)</span><button type="button" aria-label="닫기">✕</button></div>
     </div>
     <div class="card">
       <div class="vhead"><h2><span id="vhd">영상</span><span class="vcount" id="vcount"></span></h2></div>
@@ -1444,6 +1455,13 @@ let curYp = null;
 // 버튼 하나로 바꿔요. 작은 화면에서는 ✕ 로 원래 페이지로.
 // 아이폰·아이패드: 웹에선 진짜 전체화면이 안 되고, 유튜브 플레이어 자체 전체화면(⛶)만 돼요
 // 아이폰 "전체화면": 폰을 세로로 들고 있어도 영상을 90도 돌려서 화면 가득 가로로 (우리 화면이라 2초 넘기기도 됨)
+// 아이폰인데 홈 화면 앱으로 연 게 아니면 → 홈 화면에 추가 안내 (닫으면 다시 안 보여요)
+(() => {
+  const ios = /iPhone|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if (!ios || standalone || localStorage.getItem('a2hs2k')) return;
+  $('a2hs').classList.remove('hide');
+  $('a2hs').querySelector('button').onclick = () => { localStorage.setItem('a2hs2k', '1'); $('a2hs').classList.add('hide'); };
+})();
 const noRealFull = () => { const b = $('player'); return !(b.requestFullscreen || b.webkitRequestFullscreen); };
 function applyRot() {
   const box = $('player'), de = document.documentElement;
