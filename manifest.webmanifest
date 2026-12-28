@@ -1,0 +1,13 @@
+{
+  "name": "NBA2K 팀",
+  "short_name": "2K 팀",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#16284d",
+  "theme_color": "#16284d",
+  "icons": [
+    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
