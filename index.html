@@ -1453,8 +1453,24 @@ function applyRot() {
   if ((H > W) !== portrait) return setTimeout(applyRot, 120);   // 아직 크기가 안 바뀜 → 조금 뒤 다시
   const on = box.classList.contains('full') && !box.classList.contains('small') && noRealFull() && portrait;
   box.classList.toggle('rot', on);
-  box.style.cssText = on ? `width:${H}px;height:${W}px;right:auto;bottom:auto;transform-origin:0 0;transform:translateX(${W}px) rotate(90deg)` : '';
+  // 폰을 어느 쪽으로 눕혔는지(기울기)에 따라 90° / -90° → 반대로 들어도 영상이 바로 서요
+  const tf = rotDir > 0 ? `translateX(${W}px) rotate(90deg)` : `translateY(${H}px) rotate(-90deg)`;
+  box.style.cssText = on ? `width:${H}px;height:${W}px;right:auto;bottom:auto;transform-origin:0 0;transform:${tf}` : '';
   setTimeout(layoutTaps, 30);
+}
+// 기울기: 폰 왼쪽이 아래(gamma<-50) → 90°, 오른쪽이 아래(gamma>50) → -90° (그 사이는 그대로)
+let rotDir = 1, tiltOn = false;
+function onTilt(e) {
+  const g = e.gamma; if (g == null) return;
+  const d = g < -50 ? 1 : g > 50 ? -1 : rotDir;
+  if (d !== rotDir) { rotDir = d; if ($('player').classList.contains('rot')) applyRot(); }
+}
+function startTilt() {   // 아이폰은 누를 때 한 번 허락을 받아야 해요
+  if (tiltOn || !window.DeviceOrientationEvent) return;
+  const go = () => { tiltOn = true; addEventListener('deviceorientation', onTilt); };
+  if (typeof DeviceOrientationEvent.requestPermission === 'function')
+    DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') go(); }).catch(() => {});
+  else go();
 }
 // 폰을 돌리면 여러 번 다시 맞춰요 (카톡·사파리가 돌리는 도중 크기를 몇 번 바꿔서)
 const reRot = () => [60, 250, 600, 1200].forEach(t => setTimeout(applyRot, t));
@@ -1475,6 +1491,7 @@ function enterFull() {
       if (r && r.then) r.then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} setFullBtn(); }).catch(() => { box.classList.add('small'); setFullBtn(); });
     } catch (e) { box.classList.add('small'); }
   }
+  if (noRealFull()) startTilt();
   applyRot(); setFullBtn();
 }
 function toSmall() {
