@@ -1448,9 +1448,11 @@ const noRealFull = () => { const b = $('player'); return !(b.requestFullscreen |
 function applyRot() {
   const box = $('player'), de = document.documentElement;
   // 폰 돌릴 때 innerWidth/Height 가 늦게 바뀌는 경우가 있어서, 화면 방향(matchMedia)을 같이 봐요
-  const W = de.clientWidth || innerWidth, H = de.clientHeight || innerHeight;
   const portrait = matchMedia('(orientation: portrait)').matches;
-  if ((H > W) !== portrait) return setTimeout(applyRot, 120);   // 아직 크기가 안 바뀜 → 조금 뒤 다시
+  // 두 가지 크기 중 지금 방향과 맞는 쪽을 써요 (하나만 늦게 바뀌는 경우가 있어서)
+  let W = innerWidth, H = innerHeight;
+  if ((H > W) !== portrait && (de.clientHeight > de.clientWidth) === portrait) { W = de.clientWidth; H = de.clientHeight; }
+  if ((H > W) !== portrait) return;   // 아직 둘 다 안 바뀜 → 0.3초 확인에서 다시
   const on = box.classList.contains('full') && !box.classList.contains('small') && noRealFull() && portrait;
   box.classList.toggle('rot', on);
   // 폰을 어느 쪽으로 눕혔는지(기울기)에 따라 90° / -90° → 반대로 들어도 영상이 바로 서요
@@ -1478,6 +1480,14 @@ addEventListener('resize', reRot);
 addEventListener('orientationchange', reRot);
 try { matchMedia('(orientation: portrait)').addEventListener('change', reRot); } catch (e) {}
 if (window.visualViewport) visualViewport.addEventListener('resize', reRot);
+// 카톡 브라우저는 폰을 돌려도 알림(resize)이 안 오거나 늦을 때가 있어서, 전체화면 동안 0.3초마다 화면 크기를 직접 확인
+let rotKey = '';
+setInterval(() => {
+  const box = $('player'); if (!box || !box.classList.contains('full') || !noRealFull()) { rotKey = ''; return; }
+  const de = document.documentElement;
+  const k = [de.clientWidth, de.clientHeight, innerWidth, innerHeight, matchMedia('(orientation: portrait)').matches, rotDir, box.classList.contains('small')].join();
+  if (k !== rotKey) { rotKey = k; applyRot(); }
+}, 300);
 const isTrueFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 let goingSmall = false;
 function enterFull() {
