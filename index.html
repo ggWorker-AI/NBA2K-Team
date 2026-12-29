@@ -345,6 +345,7 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 .ldname.done{animation:ldpop .35s ease}
 .ldname.merc{color:#e8590c;background:#fff4e6;border:1px dashed #f59f00;border-radius:6px;padding:1px 6px;text-align:center}
 @keyframes ldpop{0%{transform:scale(1.35)}100%{transform:scale(1)}}
+.ldlate{text-align:center;font-size:12px;color:#8a5a00;background:#fff7e0;border:1px solid #ffd98a;border-radius:10px;padding:6px 8px;line-height:1.5}
 .ldbench{text-align:center;font-size:12px;color:var(--mute);min-height:0}
 .ldbench:empty{display:none}
 .ldgo{border:0;border-radius:14px;padding:14px 0;font:400 20px "Black Han Sans",sans-serif;letter-spacing:1px;color:#1d2433;background:linear-gradient(180deg,#ffe066,#f7b733);box-shadow:0 3px 0 #c98a14}
@@ -2041,31 +2042,51 @@ function splitTeams(names) {
 function todayAttDay() { const d = new Date(); if (d.getHours() < 6) d.setDate(d.getDate() - 1); return ymd(d); }   // 새벽 6시 전은 어제 경기
 async function openLadder() {
   openModal('🪜 팀 사다리', box => { box.textContent = ''; box.append(el('div', 'empty', '오늘 출석 불러오는 중…')); });
-  let names = [];
+  let names = [], late = [], go = '';
   try {
-    const att = await api(`/attendance?day=eq.${todayAttDay()}&status=eq.${encodeURIComponent('참석')}&select=member,id&order=id`);
-    names = att.map(a => a.member);
+    const d = todayAttDay();
+    const [att, av, dp] = await Promise.all([
+      api(`/attendance?day=eq.${d}&status=eq.${encodeURIComponent('참석')}&select=member,id&order=id`),
+      api(`/availability?day=eq.${d}&select=member,start_time`),
+      api(`/depart_times?day=eq.${d}&select=start_time`).catch(() => [])
+    ]);
+    // 출발 시간 = 구단주가 정한 시간, 없으면 3번째로 빠른 시작 시간 (출석·시간 화면과 같아요)
+    const tk = t => (t < '06:00' ? '1' : '0') + t;
+    const tm = {}; av.forEach(a => tm[a.member] = a.start_time);
+    const all = att.map(a => a.member);
+    const ts = all.filter(n => tm[n]).map(n => tm[n]).sort((a, b) => tk(a) < tk(b) ? -1 : tk(a) > tk(b) ? 1 : 0);
+    go = (dp && dp[0] && dp[0].start_time) || (ts.length >= GO_N ? ts[GO_N - 1] : '');
+    // 출발 시간까지 오는 사람만 팀 나누기 (시간 안 적은 사람은 처음부터 있는 걸로), 늦는 사람은 '늦게 합류'
+    names = all.filter(n => !go || !tm[n] || tk(tm[n]) <= tk(go));
+    late = all.filter(n => !names.includes(n)).map(n => ({ n, t: tm[n] })).sort((a, b) => tk(a.t) < tk(b.t) ? -1 : 1);
   } catch (e) { return openModal('🪜 팀 사다리', box => { box.textContent = '출석을 불러오지 못했어요. 잠시 후 다시 해주세요.'; }); }
   if (names.length < 6) {
     return openModal('🪜 팀 사다리', box => {
       box.textContent = '';
       const c = el('div', 'ldsorry');
       c.append(el('div', 'ldemo', '🙏'), el('b', '', '아직 사다리를 돌릴 수 없어요'),
-        el('p', '', `오늘 출석한 사람이 ${names.length}명이에요. 6명 이상 출석하면 팀을 나눌 수 있어요.`));
+        el('p', '', go ? `출발 시간(${fmtT(go)})에 있는 사람이 ${names.length}명이에요` + (late.length ? ` (늦게 오는 사람 ${late.length}명)` : '') + '. 6명 이상이면 팀을 나눌 수 있어요.'
+          : `오늘 출석한 사람이 ${names.length}명이에요. 6명 이상 출석하면 팀을 나눌 수 있어요.`));
       const ok = el('button', 'primary', '알겠어요'); ok.type = 'button'; ok.onclick = closeModal;
       c.append(ok); box.append(c);
     });
   }
+  ldCtx = { go, late };
   openModal('🪜 팀 사다리', box => renderLadder(box, names, null));
 }
+let ldCtx = { go: '', late: [] };
 function renderLadder(box, names, res) {
   box.textContent = '';
   const w = el('div', 'ladder');
   const hd = el('div', 'ldhead');
   hd.innerHTML = `<svg viewBox="0 0 120 54" aria-hidden="true"><g stroke="#ffd23c" stroke-width="4" stroke-linecap="round"><path d="M14 4V50M42 4V50M70 4V50M98 4V50"/><path d="M14 16H42M42 30H70M70 12H98M14 40H42M70 42H98" stroke="#fff"/></g></svg>`;
-  hd.append(el('b', '', '오늘의 팟 나누기'), el('small', '', `오늘 출석 ${names.length}명 · 포지션 기준으로 2팀`));
+  hd.append(el('b', '', '오늘의 팟 나누기'), el('small', '', (ldCtx.go ? `🚀 출발 ${fmtT(ldCtx.go)}에 있는 ${names.length}명` : `오늘 출석 ${names.length}명`) + ' · 포지션 기준으로 2팀'));
   w.append(hd);
   const chips = el('div', 'ldchips'); names.forEach(n => chips.append(el('span', '', n))); w.append(chips);
+  if (ldCtx.late.length) {
+    const lt = el('div', 'ldlate'); lt.append(el('b', '', '⏰ 늦게 합류 '));
+    lt.append(ldCtx.late.map(x => `${x.n} (${fmtT(x.t)})`).join(' · ')); w.append(lt);
+  }
   const teams = el('div', 'ldteams');
   const slots = [];
   ['A', 'B'].forEach((tn, t) => {
