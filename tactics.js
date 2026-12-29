@@ -457,11 +457,12 @@
   // 공격 전체보기 맨 끝: 복기하기 ggWorker ★ + 핸들러 주의사항을 합쳐 줄인 것 (바뀌면 여기도 손으로).
   // 공격 전체보기에선 핸들러 주의사항 칸 대신 이걸 보여줘요
   const STAR = [
-    ['판단', ['순간 판단보다 상황 유추 (그림)']],
-    ['업코트', ['압박 오면 직선 말고 곡선으로', '막혀도 L2 패스 X → 대기 후 다시', '상대 센터 늦음 → 세모 빈 곳 체크', '링크로 받으면 3점보다 골밑 먼저']],
-    ['셋업', ['픽 기다리는 여유 · 길게도 타기', '4번 다 올라가면 탑(넓은 쪽)으로', '안 되면 완전 셋업 · 안쪽 파기 30%']],
-    ['패스', ['패스할 곳 먼저 보고 전술 시작', '세모(롤맨)·5번 롤 먼저 보기', '상대 코너 매치업 보기 → 네모 패스', '3번 캐샷은 미리 · 2번 컷 애용', 'L1 켜고 패스 금지 · 스윙 많이']],
+    ['판단', ['순간 판단보다 상황 유추 (그림)', '슛만 쏜다는 인식 X → 미들·덩크각도', '슛 전 센터 공리 확인 · 3점 라인이면 한 번 더', '조급하게 움직일 바엔 몇 번 뜯겨보기']],
+    ['업코트', ['압박 오면 곡선으로 · 올라오면 거의 셋업', '막혀도 L2 패스 X → 대기 후 다시', '스틱 쭉 밀어 모란트 · 덩크각도 보기', '받으러 갈 땐 삼각형으로 (인셉 줄이기)', '상대 센터 늦음 → 세모 빈 곳 체크', '링크로 받으면 3점보다 골밑 먼저', '5번 인바운드 → 한 번에 제치거나 셋업']],
+    ['셋업', ['픽 기다리는 여유 · 길게도 타기', '4번 다 올라가면 탑(넓은 쪽)으로', '탑에선 되도록 셋업 X (인셉)', '다시 받으러 갈 땐 L2 안 눌러도 OK', '안 되면 완전 셋업 · 안쪽 파기 30%']],
+    ['패스', ['패스할 곳 먼저 보고 전술 시작', '세모(롤맨)·5번 롤 먼저 보기', '코너 매치업 → 네모 패스 (키 큰 1번 주의)', '3번 캐샷은 미리 · 2번 컷 애용', '스윙 많이 · 2번 스윙으로 락디 픽', '같은 각 코너컷 → 깊게 뛰며 가까이', 'L1 켜고 패스 금지']],
     ['드리블', ['스텝백 버릇 → 이스케이프·사이즈업', '와리가리 철권 금지', '아드 지킬 땐 L2로 끊기·L스틱 멈춤']],
+    ['수비', ['박스 갈 땐 L2 풀고 뛰기', '간잽이 수비 = 막기보다 돌아가기!']],
   ];
   const SHEET_W = 2000, SHEET_H = 930;   // 가로 폰 비율(약 2.15:1)로 그리고 화면에 맞게 줄이기
   function overview(which) {
@@ -501,27 +502,48 @@
       const ul = el('ul'); r.lines.forEach(t => ul.append(el('li', '', t))); n.append(ul);
       cols.append(n);
     });
+    let star = null;
     if (which === 'attack') {
-      const n = el('div', 'an st');
-      n.append(el('div', 'anh', '★ 지지 체크 · 핸들러'));
+      star = el('div', 'an st');
+      star.append(el('div', 'anh', '★ 지지 체크 · 핸들러'));
       STAR.forEach(([g, lines]) => {
         const ul = el('ul');
         lines.forEach((t, i) => { const li = el('li'); if (!i) li.append(el('span', 'stg', g)); li.append(document.createTextNode(t)); ul.append(li); });
-        n.append(ul);
+        star.append(ul);
       });
-      cols.append(n);
     }
-    sheet.append(head, cols);
+    const wrap = el('div', 'swrap'); wrap.style.height = cols.style.height; wrap.append(cols);
+    if (star) { const sp = el('div', 'spanel'); sp.append(star); wrap.append(sp); }
+    sheet.append(head, wrap);
     v.append(sheet, x, rot);
-    // 1) 시트 안에 다 들어가는 가장 큰 글자 크기 찾기 (넘치면 오른쪽으로 칸이 생겨요)
-    let best = [0, 4];
-    for (const cc of which === 'attack' ? [3, 4, 5] : [2, 3, 4]) {
-      cols.style.columnCount = cc;
-      let f = 60; sheet.style.fontSize = f + 'px';
-      while (f > 14 && cols.scrollWidth > cols.clientWidth + 2) { f -= 1; sheet.style.fontSize = f + 'px'; }
-      if (f > best[0]) best = [f, cc];
+    // 1) 칸 안에 다 들어가는 가장 큰 글자 크기 찾기
+    const fitCols = ccs => {
+      let best = [0, ccs[0]];
+      for (const cc of ccs) {
+        cols.style.columnCount = cc;
+        let f = 60; sheet.style.fontSize = f + 'px';
+        while (f > 14 && cols.scrollWidth > cols.clientWidth + 2) { f -= 1; sheet.style.fontSize = f + 'px'; }
+        if (f > best[0]) best = [f, cc];
+      }
+      cols.style.columnCount = best[1]; sheet.style.fontSize = best[0] + 'px';
+      return best[0];
+    };
+    if (!star) fitCols([2, 3, 4]);
+    else {
+      // 공격: 전술은 3칸에 글자 30px 이상 그대로, 그게 되는 가장 좁은 폭 → 남는 오른쪽 전부 지지 체크
+      const full = SHEET_W - 52, MIN = 30;
+      let lo = 900, hi = full - 360, w = hi;
+      while (lo <= hi) { const m = (lo + hi) >> 1; cols.style.width = m + 'px'; if (fitCols([3]) >= MIN) { w = m; hi = m - 4; } else lo = m + 4; }
+      cols.style.width = w + 'px'; const tf = fitCols([3]);
+      // 지지 체크는 자기 글자 크기로 (작아지면 2칸)
+      const sp = star.parentNode; sp.style.width = (full - w - 28) + 'px';
+      for (const cc of [1, 2]) {
+        sp.style.columnCount = cc;
+        let f = Math.min(tf, 32); star.style.fontSize = f + 'px';
+        while (f > 14 && (sp.scrollHeight > sp.clientHeight + 2 || sp.scrollWidth > sp.clientWidth + 2)) { f -= .5; star.style.fontSize = f + 'px'; }
+        if (f >= 21) break;
+      }
     }
-    cols.style.columnCount = best[1]; sheet.style.fontSize = best[0] + 'px';
     // 2) 화면 크기에 맞게 통째로 줄이기 (스크롤 없음)
     function fit() {
       const W = window.innerWidth, H = window.innerHeight;

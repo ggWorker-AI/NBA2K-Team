@@ -486,10 +486,12 @@ body.noscroll{overflow:hidden}
 #tallv .sh b{font:400 46px "Black Han Sans",sans-serif;letter-spacing:1px}
 #tallv .sh span{color:#9aa3b5;font-size:22px;font-weight:700}
 #tallv .cols{column-fill:auto;column-gap:28px;overflow:hidden}
+#tallv .swrap{display:flex;gap:28px}#tallv .swrap .cols{flex:none;height:100%;width:100%}
+#tallv .spanel{flex:none;height:100%;overflow:hidden;column-gap:22px;column-fill:auto}#tallv .spanel .an.st{margin:0;break-inside:auto}#tallv .spanel ul{break-inside:avoid}
 #tallv .ag,#tallv .an{break-inside:avoid;margin-bottom:.55em}
 #tallv .agn{display:inline-block;background:#f7941d;color:#000;border:.12em solid #fff;border-radius:.4em;padding:.05em .5em;font:400 1.25em "Black Han Sans",sans-serif}
 #tallv .agt{display:inline-block;color:#ff3b3b;margin-left:.4em;font-size:.95em}
-#tallv .ar{display:flex;align-items:center;gap:.45em;width:100%;background:none;border:0;border-left:.12em solid #fff;margin:.22em 0 0 .45em;padding:.12em 0 .12em .55em;text-align:left;color:#fff;font:inherit}
+#tallv .ar{display:flex;align-items:center;gap:.45em;width:calc(100% - .45em);background:none;border:0;border-left:.12em solid #fff;margin:.22em 0 0 .45em;padding:.12em 0 .12em .55em;text-align:left;color:#fff;font:inherit}
 #tallv .apn{flex:0 0 33%;background:#fde38a;color:#000;border:.12em solid #fff;border-radius:.35em;padding:.18em .2em;text-align:center;font:400 1em "Black Han Sans",sans-serif;line-height:1.1;word-break:keep-all}
 #tallv .apd{flex:1;min-width:0;line-height:1.22}
 #tallv .apk{color:#3cf03c;font-size:.84em}
@@ -2467,7 +2469,7 @@ boot();
 loadTeamName();
 setInterval(() => { if (!document.hidden && me && !$('viewToday').classList.contains('hide')) refresh(); }, 30000);
 </script>
-<script src="tactics.js?v=20261230"></script>
+<script src="tactics.js?v=20261231"></script>
 <script src="board.js?v=20261235"></script>
 <script>document.getElementById('boardBtn').onclick = () => window.Board && Board.open({ call, me: () => me, isOwner, toast });</script>
 <script>
