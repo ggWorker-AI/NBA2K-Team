@@ -38,6 +38,7 @@
   21. `21_boards.sql` — 전술보드 저장 boards(title, data={v,opp,f:[[ms,x,y…]]} 50ms 간격 좌표, author). 로그인한 팀원만 board_list·board_get, board_save, board_delete(올린 사람 또는 구단주) (실행됨)
   22. `22_youtube_now.sql` — 지금 라이브 감지: 2분마다 채널 /streams 페이지에서 LIVE 배지 영상 찾기(yt_live_check, RSS 막혀도 동작) → yt_config.live_id, videos 에도 바로 넣음. 앱은 yt_now() 로 읽어서 라이브 탭 맨 위 플레이어·목록에 "● 방송 중" (실행됨)
   23. `23_board_update.sql` — 전술보드 편집 board_update(제목, 다시 녹화했으면 data). 올린 사람 또는 구단주 (실행됨)
+  24. `24_ladder_stars.sql` — 팀 사다리 실력 균형: ladder_stars(구단주 개인 별점, 아무도 못 읽음, 값은 저장소에 안 적음) + ladder_pick(후보들 중 별점 합 비슷한 것 번호만 돌려줌, 용병은 별 3) (실행됨)
 - 팀명이 결정되면 접속 시 축하 팝업(#cele, 기기마다 한 번, localStorage `cele2k:<이벤트 id>`). LOOP·AURA·Synergy·Homies 는 전용 아이콘·바탕, 그 밖의 이름은 기본(파랑+농구공).
 - 메뉴 > 🪜 팀 사다리: 오늘(새벽 6시 전은 어제) 참석 + 출발 시간까지 오는 사람(시간 안 적으면 포함, 늦는 사람은 "늦게 합류") 6명 이상이면, 또는 출발 시간과 상관없이 오늘 출석 7명 이상이면 전원으로 룰렛으로 2팀 (한 팀 최대 ceil(n/2), 10명 넘으면 대기). 주 포지션 순서는 index.html `MAIN_POS` (화면엔 안 보임), 1번 → 5번은 꼭 채우고(주 포지션 아니어도), ggWorker·kodorious 는 다른 팀(`APART`). 빈 자리는 "용병 모집".
 - 팀전술 수비: 픽 대응·2-3 존은 지웠고, 로테이션 6개(리버스~하이퍼)가 각각 맨 위 버튼이에요.

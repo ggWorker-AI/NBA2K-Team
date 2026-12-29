@@ -2038,16 +2038,29 @@ function bestSeats(team) {
 function splitTeams(names) {
   const play = Math.min(names.length, 10), cap = Math.ceil(play / 2);   // 7명이면 4·3, 8명이면 4·4 (꼭 지켜요)
   let best = null, bestScore = 1e9, ties = 0;
+  const seen = new Map();   // 후보들 (실력 균형은 서버가 골라요)
   for (let k = 0; k < 1500; k++) {
     const sh = shuffle(names), on = sh.slice(0, play), bench = sh.slice(play);
     const A = on.slice(0, cap), B = on.slice(cap);
     if (APART.some(([x, y]) => (A.includes(x) && A.includes(y)) || (B.includes(x) && B.includes(y)))) continue;
     const a = bestSeats(A), b = bestSeats(B);
-    const score = a.score + b.score + bench.length * 0;
+    const score = a.score + b.score;
+    const key = JSON.stringify([a.seat, b.seat]);
+    if (!seen.has(key)) seen.set(key, { T: [a.seat, b.seat], bench, s: score });
     if (score < bestScore) { bestScore = score; best = { T: [a.seat, b.seat], bench }; ties = 1; }
     else if (score === bestScore && Math.random() < 1 / ++ties) best = { T: [a.seat, b.seat], bench };
   }
-  return best;
+  const cands = shuffle([...seen.values()].filter(c => c.s <= bestScore + 6)).sort((x, y) => x.s - y.s).slice(0, 300);
+  return { ...best, cands };
+}
+// 별점(구단주 기준, 서버에만 있음)으로 실력이 비슷한 후보 고르기. 안 되면 포지션 점수 제일 좋은 것
+async function pickBalanced(out) {
+  try {
+    const cs = out.cands, body = cs.map(c => ({ a: Object.values(c.T[0]), b: Object.values(c.T[1]), s: c.s }));
+    const i = await call('ladder_pick', { p_cands: body });
+    if (cs[i]) return cs[i];
+  } catch (e) {}
+  return out;
 }
 function todayAttDay() { const d = new Date(); if (d.getHours() < 6) d.setDate(d.getDate() - 1); return ymd(d); }   // 새벽 6시 전은 어제 경기
 async function openLadder() {
@@ -2116,13 +2129,14 @@ function renderLadder(box, names, res) {
   w.append(teams);
   const bench = el('div', 'ldbench'); if (res && res.bench.length) bench.textContent = '⏳ 대기: ' + res.bench.join(', '); w.append(bench);
   const go = el('button', 'ldgo'); go.type = 'button'; go.textContent = res ? '🎰 다시 돌리기' : '🎰 룰렛 돌리기';
-  go.onclick = () => {
+  go.onclick = async () => {
     go.disabled = true;
-    const out = splitTeams(names);
+    const pr = pickBalanced(splitTeams(names));
     // 슬롯머신처럼 이름이 돌다가 한 칸씩 멈춰요
     slots.forEach(([v]) => { v.classList.remove('merc', 'done'); v.classList.add('spin'); });
     bench.textContent = '';
     const tick = setInterval(() => slots.forEach(([v]) => { if (v.classList.contains('spin')) v.textContent = names[Math.random() * names.length | 0]; }), 70);
+    const out = await pr;
     shuffle(slots.map((_, i) => i)).forEach((i, k) => setTimeout(() => {
       const [v, t, p] = slots[i], n = out.T[t][p];
       v.classList.remove('spin'); v.classList.add('done'); v.textContent = n || '용병 모집'; if (!n) v.classList.add('merc');
