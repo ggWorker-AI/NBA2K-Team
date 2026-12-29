@@ -2059,6 +2059,8 @@ async function openLadder() {
     // 출발 시간까지 오는 사람만 팀 나누기 (시간 안 적은 사람은 처음부터 있는 걸로), 늦는 사람은 '늦게 합류'
     names = all.filter(n => !go || !tm[n] || tk(tm[n]) <= tk(go));
     late = all.filter(n => !names.includes(n)).map(n => ({ n, t: tm[n] })).sort((a, b) => tk(a.t) < tk(b.t) ? -1 : 1);
+    // 출발 시간엔 6명이 안 돼도, 오늘 출석이 7명 이상이면 출석한 전원으로 돌려요
+    if (names.length < 6 && all.length >= 7) { ldWhole = names.length; names = all; late = []; } else ldWhole = -1;
   } catch (e) { return openModal('🪜 팀 사다리', box => { box.textContent = '출석을 불러오지 못했어요. 잠시 후 다시 해주세요.'; }); }
   if (names.length < 6) {
     return openModal('🪜 팀 사다리', box => {
@@ -2071,16 +2073,16 @@ async function openLadder() {
       c.append(ok); box.append(c);
     });
   }
-  ldCtx = { go, late };
+  ldCtx = { go: ldWhole >= 0 ? '' : go, late, whole: ldWhole };
   openModal('🪜 팀 사다리', box => renderLadder(box, names, null));
 }
-let ldCtx = { go: '', late: [] };
+let ldCtx = { go: '', late: [] }, ldWhole = -1;
 function renderLadder(box, names, res) {
   box.textContent = '';
   const w = el('div', 'ladder');
   const hd = el('div', 'ldhead');
   hd.innerHTML = `<svg viewBox="0 0 120 54" aria-hidden="true"><g stroke="#ffd23c" stroke-width="4" stroke-linecap="round"><path d="M14 4V50M42 4V50M70 4V50M98 4V50"/><path d="M14 16H42M42 30H70M70 12H98M14 40H42M70 42H98" stroke="#fff"/></g></svg>`;
-  hd.append(el('b', '', '오늘의 팟 나누기'), el('small', '', (ldCtx.go ? `🚀 출발 ${fmtT(ldCtx.go)}에 있는 ${names.length}명` : `오늘 출석 ${names.length}명`) + ' · 포지션 기준으로 2팀'));
+  hd.append(el('b', '', '오늘의 팟 나누기'), el('small', '', (ldCtx.go ? `🚀 출발 ${fmtT(ldCtx.go)}에 있는 ${names.length}명` : `오늘 출석 ${names.length}명` + (ldCtx.whole >= 0 ? ` (출발 시간엔 ${ldCtx.whole}명)` : '')) + ' · 포지션 기준으로 2팀'));
   w.append(hd);
   const chips = el('div', 'ldchips'); names.forEach(n => chips.append(el('span', '', n))); w.append(chips);
   if (ldCtx.late.length) {
