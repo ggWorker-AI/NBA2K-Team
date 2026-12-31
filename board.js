@@ -93,13 +93,6 @@
   function down(e) {
     if (playing) return;
     const p = pt(e);
-    // 코트 아무 데나 두 번 톡 → 녹화 시작 / 끝
-    const now = performance.now();
-    if (lastTap && now - lastTap.t < 320 && Math.hypot(p[0] - lastTap.p[0], p[1] - lastTap.p[1]) < 40) {
-      lastTap = null; e.preventDefault();
-      drag = null; rec ? stopRec() : startRec(); paint(); return;
-    }
-    lastTap = { t: now, p };
     let best = null, bd = 1e9;
     const bdist = Math.hypot(p[0] - pos.ball[0], p[1] - pos.ball[1]);
     if (bdist < 16) best = 'ball';
@@ -306,7 +299,7 @@
   function build() {
     box = document.createElement('div'); box.id = 'tboard'; box.className = 'hide';
     box.innerHTML = `<div class="bwrap">
-      <div class="bhead"><b><span class="bico">🎯</span> 전술보드</b><small class="btip">코트 두 번 톡 = 녹화</small><span class="bTimer"></span><button type="button" class="bClose" aria-label="닫기">✕</button></div>
+      <div class="bhead"><b><span class="bico">🎯</span> 전술보드</b><small class="btip">⏺ 녹화 → 옮기기 → 끝내면 저장</small><span class="bTimer"></span><button type="button" class="bClose" aria-label="닫기">✕</button></div>
       <div class="bedit hide"><span>✏️ 편집</span><input maxlength="40" placeholder="전술 이름"><button type="button" class="beSave">💾 저장</button><button type="button" class="beCancel">취소</button></div>
       <div class="bmain"><canvas width="1056" height="800" aria-label="전술보드 코트"></canvas>
       <div class="bside"><div class="bHint"></div>
