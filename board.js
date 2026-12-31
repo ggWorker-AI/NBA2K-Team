@@ -319,7 +319,10 @@
         <button type="button" class="bReset">🔄 리셋</button>
         <button type="button" class="bOpp">상대 숨기기</button>
       </div></div></div>
-      <div class="blist"></div></div>`;
+      <div class="blist"></div></div>
+      <div class="bvid"><div class="bvh">📺 내 라이브 <small>보면서 전술 그리기</small></div>
+      <div class="bvp"><div class="bvidle">영상을 고르세요</div></div><b class="bvt"></b>
+      <div class="bvl"></div></div>`;
     document.body.append(box);
     cv = box.querySelector('canvas'); ctx = cv.getContext('2d');
     cv.addEventListener('pointerdown', down);
@@ -348,31 +351,70 @@
     }
     try { const d = JSON.parse(localStorage.getItem('board2k') || 'null'); if (d && d.f) { const f = decode(d); if (f.length > 1) frames = f; } } catch (e) {}
   }
+  /* ---------- PC 넓은 화면: 오른쪽에 내 라이브 목록 + 플레이어 ---------- */
+  let lives = null, vidOn = null;
+  const isWide = () => innerWidth >= 1200 && innerHeight >= 600;
+  function playVid(v, auto = true) {
+    vidOn = v.yt;
+    const p = box.querySelector('.bvp');
+    p.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v.yt}?playsinline=1&rel=0&autoplay=${auto ? 1 : 0}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="라이브 영상"></iframe>`;
+    box.querySelector('.bvt').textContent = v.title || '';
+    renderVids();
+  }
+  function renderVids() {
+    const l = box.querySelector('.bvl'); l.textContent = '';
+    if (!lives) { l.innerHTML = '<div class="bempty">불러오는 중…</div>'; return; }
+    if (!lives.length) { l.innerHTML = '<div class="bempty">아직 라이브가 없어요</div>'; return; }
+    lives.forEach(v => {
+      const it = document.createElement('button'); it.type = 'button'; it.className = 'bvi' + (v.yt === vidOn ? ' on' : '');
+      const im = document.createElement('img'); im.loading = 'lazy'; im.alt = ''; im.onerror = () => { im.style.visibility = 'hidden'; }; im.src = `https://i.ytimg.com/vi/${v.yt}/mqdefault.jpg`;
+      const tx = document.createElement('div'); const b = document.createElement('b'); b.textContent = v.title || '라이브';
+      const sm = document.createElement('small'); sm.textContent = v.date || '';
+      if (v.air) { const a = document.createElement('span'); a.className = 'bvair'; a.textContent = '● 방송 중'; sm.prepend(a); }
+      tx.append(b, sm); it.append(im, tx);
+      it.onclick = () => playVid(v);
+      l.append(it);
+    });
+  }
+  async function loadVids() {
+    if (!api.lives || lives) return;
+    renderVids();
+    try { lives = await api.lives(); } catch (e) { lives = []; }
+    renderVids();
+    if (!vidOn && lives[0]) playVid(lives[0], false);   // 처음엔 멈춘 상태로
+  }
   // 화면에 맞게 코트 크기 (가로 화면이면 버튼은 오른쪽)
   function fit() {
     if (!box || box.classList.contains('hide')) return;
-    const land = innerWidth > innerHeight && innerHeight < 620;
+    const wide = isWide() && !!api.lives;
+    box.classList.toggle('wide', wide);
+    if (wide) loadVids();
+    const land = !wide && innerWidth > innerHeight && innerHeight < 620;
     box.classList.toggle('land', land);
     const wrap = box.querySelector('.bwrap').clientWidth;
     const availW = land ? wrap - 190 : wrap;
-    const availH = innerHeight - (land ? 80 : 420);   // 세로 화면: 아래 목록 자리 남기기
+    const availH = innerHeight - (land ? 80 : box.classList.contains('wide') ? 300 : 420);   // 세로 화면: 아래 목록 자리 남기기
     const w = Math.max(200, Math.min(availW, availH * W / H));
     cv.style.width = w + 'px'; cv.style.height = (w * H / W) + 'px';
   }
   addEventListener('resize', () => setTimeout(fit, 60));
   // opts: { call(fn, body), me(), isOwner(), toast(msg) } — 앱에서 넘겨줘요
+  let pendingVid = null;
   function open(opts) {
     if (opts) api = opts;
     if (!box) { showOpp = true; reset(); build(); }
     box.classList.remove('hide'); document.body.classList.add('noscroll');
     box.scrollTop = 0;
     setBtn(); fit(); paint(); loadList();
+    if (pendingVid && box.classList.contains('wide')) { const v = pendingVid; pendingVid = null; playVid(v, false); }
   }
   function close() {
     if (rec) { closing = true; stopRec(); closing = false; }
     if (playing && stopPlay) stopPlay();
     cancelAnimationFrame(raf); playing = false;
     box.classList.add('hide'); document.body.classList.remove('noscroll');
+    // 영상은 닫으면 멈춰요 (다시 열면 같은 영상)
+    const p = box.querySelector('.bvp'); if (p && vidOn) { p.innerHTML = '<div class="bvidle">영상을 고르세요</div>'; const v = (lives || []).find(x => x.yt === vidOn); vidOn = null; if (v) pendingVid = v; }
   }
   window.Board = { open };
 })();
