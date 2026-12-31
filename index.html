@@ -427,10 +427,16 @@ textarea{font:16px/1.5 "Noto Sans KR",sans-serif;border:1px solid var(--line);bo
 #tboard{position:fixed;inset:0;z-index:920;background:#0b1630;display:flex;align-items:flex-start;justify-content:center;padding:calc(10px + env(safe-area-inset-top,0)) 10px 10px;overflow:hidden}
 #tboard.land{overflow-y:auto}
 #tboard.hide{display:none}
-#tboard .bvid{display:none}
+#tboard .bvid,#tboard .bsplit{display:none}
+#tboard.wide .bsplit{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:14px;margin:0 -16px;height:100%;cursor:col-resize;touch-action:none;z-index:2}
+#tboard .bsplit i{width:4px;height:100%;border-radius:2px;background:#ffffff26;transition:background .15s}
+#tboard .bsplit:hover i,#tboard.dragging .bsplit i{background:#ff6b5e}
+#tboard .bsplit::after{content:"⋮";position:absolute;color:#fff;font-size:18px;background:#d63a2f;border-radius:6px;padding:6px 1px;line-height:1;pointer-events:none}
+#tboard.dragging{cursor:col-resize;user-select:none}
+#tboard.dragging iframe{pointer-events:none}
 #tboard.wide{gap:18px;padding:16px}
-#tboard.wide .bwrap{flex:1 1 620px;max-width:760px}
-#tboard.wide .bvid{display:flex;flex-direction:column;gap:8px;flex:1 1 900px;min-width:440px;max-width:1100px;height:100%;color:#fff}
+#tboard.wide .bwrap{flex:1 1 620px;max-width:760px;min-width:0}
+#tboard.wide .bvid{display:flex;flex-direction:column;gap:8px;flex:1 1 900px;min-width:320px;height:100%;color:#fff}
 #tboard .bvh{font:400 22px "Black Han Sans",sans-serif;display:flex;align-items:center;gap:8px;height:38px}
 #tboard .bvh small{font:700 12px "Noto Sans KR",sans-serif;color:#9fb0cf}
 #tboard .bvp{position:relative;width:100%;aspect-ratio:16/9;max-height:calc(100vh - 200px);background:#000;border-radius:12px;overflow:hidden;flex:none}
@@ -2498,7 +2504,7 @@ loadTeamName();
 setInterval(() => { if (!document.hidden && me && !$('viewToday').classList.contains('hide')) refresh(); }, 30000);
 </script>
 <script src="tactics.js?v=20261232"></script>
-<script src="board.js?v=20261237"></script>
+<script src="board.js?v=20261238"></script>
 <script>document.getElementById('boardBtn').onclick = () => window.Board && Board.open({ call, me: () => me, isOwner, toast, lives: boardLives });</script>
 <script>
 // 타이틀 누르면 팀 기조 (바깥 누르면 닫힘)

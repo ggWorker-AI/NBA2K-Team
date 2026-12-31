@@ -313,10 +313,20 @@
         <button type="button" class="bOpp">상대 숨기기</button>
       </div></div></div>
       <div class="blist"></div></div>
+      <div class="bsplit" title="끌어서 크기 조절" aria-label="크기 조절"><i></i></div>
       <div class="bvid"><div class="bvh">📺 내 라이브 <small>보면서 전술 그리기</small></div>
       <div class="bvp"><div class="bvidle">영상을 고르세요</div></div><b class="bvt"></b>
       <div class="bvl"></div></div>`;
     document.body.append(box);
+    // 보드 ↔ 영상 사이 세로선 끌어서 크기 조절 (PC, 기기에 기억)
+    const sp = box.querySelector('.bsplit');
+    sp.addEventListener('pointerdown', e => {
+      e.preventDefault(); sp.setPointerCapture(e.pointerId); box.classList.add('dragging');
+      const mv = ev => setSplit(ev.clientX - box.querySelector('.bwrap').getBoundingClientRect().left);
+      const upf = () => { box.classList.remove('dragging'); sp.removeEventListener('pointermove', mv); sp.removeEventListener('pointerup', upf); sp.removeEventListener('pointercancel', upf); try { localStorage.setItem('boardSplit', String(splitW)); } catch (er) {} };
+      sp.addEventListener('pointermove', mv); sp.addEventListener('pointerup', upf); sp.addEventListener('pointercancel', upf);
+    });
+    sp.ondblclick = () => { splitW = 0; try { localStorage.removeItem('boardSplit'); } catch (er) {} applySplit(); fit(); };
     cv = box.querySelector('canvas'); ctx = cv.getContext('2d');
     cv.addEventListener('pointerdown', down);
     cv.addEventListener('pointermove', move);
@@ -345,7 +355,15 @@
     try { const d = JSON.parse(localStorage.getItem('board2k') || 'null'); if (d && d.f) { const f = decode(d); if (f.length > 1) frames = f; } } catch (e) {}
   }
   /* ---------- PC 넓은 화면: 오른쪽에 내 라이브 목록 + 플레이어 ---------- */
-  let lives = null, vidOn = null;
+  let lives = null, vidOn = null, splitW = +(localStorage.getItem('boardSplit') || 0);
+  function applySplit() {
+    const bw = box.querySelector('.bwrap');
+    if (splitW && box.classList.contains('wide')) {
+      const w = Math.max(360, Math.min(splitW, innerWidth - 32 - 18 * 2 - 320));
+      bw.style.flex = `0 0 ${w}px`; bw.style.maxWidth = 'none';
+    } else { bw.style.flex = ''; bw.style.maxWidth = ''; }
+  }
+  function setSplit(w) { splitW = Math.round(w); applySplit(); fit(); }
   const isWide = () => innerWidth >= 1200 && innerHeight >= 600;
   function playVid(v, auto = true) {
     vidOn = v.yt;
@@ -382,6 +400,7 @@
     const wide = isWide() && !!api.lives;
     box.classList.toggle('wide', wide);
     if (wide) loadVids();
+    applySplit();
     const land = !wide && innerWidth > innerHeight && innerHeight < 620;
     box.classList.toggle('land', land);
     const wrap = box.querySelector('.bwrap').clientWidth;
